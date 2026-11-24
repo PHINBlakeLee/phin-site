@@ -229,6 +229,9 @@
     <div class="nav-item" onclick="showPage('diet')" id="nav-diet">
       <span class="nav-icon">🥗</span> 식단·조리법
     </div>
+    <div class="nav-item" onclick="showPage('mealprod')" id="nav-mealprod">
+      <span class="nav-icon">🍱</span> 식단 반제품
+    </div>
     <div class="nav-item" onclick="showPage('selfcheck')" id="nav-selfcheck">
       <span class="nav-icon">🩺</span> 자가진단 문항
     </div>
@@ -355,6 +358,30 @@
             <th>영양 포커스</th><th>알레르겐</th><th>액션</th>
           </tr></thead>
           <tbody id="diet-tbody"><tr><td colspan="8" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 식단 반제품 (쿠팡) -->
+    <div class="page" id="page-mealprod">
+      <div class="page-title">🍱 식단 반제품</div>
+      <div class="page-sub">meal_products 테이블 — 쿠팡 건강 도시락·곤약면·간식. 영양 값은 1개(1회 제공량) 기준</div>
+      <div class="filters">
+        <select id="mp-filter-cat" onchange="loadMealProd()">
+          <option value="">전체 분류</option>
+          <option>도시락</option><option>면·국</option><option>밥·죽</option><option>샐러드</option>
+          <option>단백질</option><option>간식</option><option>음료</option>
+        </select>
+        <button class="btn btn-accent" onclick="openMealProdModal()">+ 쿠팡 링크로 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="mp-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>상품명</th><th>분류</th><th>끼니</th><th>kcal</th><th>단백질</th>
+            <th>1개 가격</th><th>파트너스</th><th>확인일</th><th>액션</th>
+          </tr></thead>
+          <tbody id="mp-tbody"><tr><td colspan="10" class="loading">로딩 중...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -689,6 +716,73 @@
   </div>
 </div>
 
+<!-- 식단 반제품 추가/수정 모달 -->
+<div class="modal-overlay" id="modal-mealprod">
+  <div class="modal">
+    <h3 id="mp-modal-title">식단 반제품 추가</h3>
+    <input type="hidden" id="mp-edit-id">
+    <div class="form-row">
+      <label>쿠팡 상품 주소 * (검색 결과에서 연 주소 그대로 붙여 넣기)</label>
+      <input id="mp-url" placeholder="https://www.coupang.com/vp/products/..." oninput="mpParseUrl()">
+      <small class="text-muted" id="mp-url-info"></small>
+    </div>
+    <div class="form-row">
+      <label>파트너스 링크 (link.coupang.com/… — 이 링크로 사야 수수료가 생깁니다)</label>
+      <input id="mp-partner" placeholder="https://link.coupang.com/a/...">
+    </div>
+    <div class="form-row">
+      <label>상품명 *</label>
+      <input id="mp-name" placeholder="예: 저당 닭가슴살 현미 도시락 6종">
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label>브랜드</label><input id="mp-brand"></div>
+      <div class="form-row">
+        <label>분류</label>
+        <select id="mp-cat">
+          <option>도시락</option><option>면·국</option><option>밥·죽</option><option>샐러드</option>
+          <option>단백질</option><option>간식</option><option>음료</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>끼니 (여러 개 가능)</label>
+      <div class="flex-gap">
+        <label><input type="checkbox" class="mp-meal" value="breakfast"> 아침</label>
+        <label><input type="checkbox" class="mp-meal" value="lunch"> 점심</label>
+        <label><input type="checkbox" class="mp-meal" value="dinner"> 저녁</label>
+        <label><input type="checkbox" class="mp-meal" value="snack"> 간식</label>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label>열량 kcal (1개 · 모르면 비우고 "앱에 보이기" 끄기)</label><input id="mp-kcal" type="number"></div>
+      <div class="form-row"><label>단백질 g</label><input id="mp-protein" type="number" step="0.1"></div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label>탄수화물 g</label><input id="mp-carb" type="number" step="0.1"></div>
+      <div class="form-row"><label>당류 g</label><input id="mp-sugar" type="number" step="0.1"></div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label>지방 g</label><input id="mp-fat" type="number" step="0.1"></div>
+      <div class="form-row"><label>나트륨 mg</label><input id="mp-sodium" type="number"></div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label>판매 가격 (원, 묶음 전체)</label><input id="mp-price" type="number"></div>
+      <div class="form-row"><label>몇 개 들이</label><input id="mp-pack" type="number" value="1" min="1"></div>
+    </div>
+    <div class="form-row">
+      <label>태그 (쉼표 구분)</label>
+      <input id="mp-tags" placeholder="예: 저당, 고단백, 포만감, 전자레인지">
+    </div>
+    <div class="form-row"><label>이미지 주소</label><input id="mp-image"></div>
+    <div class="form-row"><label>메모</label><textarea id="mp-memo" placeholder="맛 종류, 조리법 등"></textarea></div>
+    <div class="form-row"><label><input type="checkbox" id="mp-active" checked> 앱에 보이기</label></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-mealprod')">취소</button>
+      <button class="btn btn-accent" onclick="saveMealProd()">저장</button>
+    </div>
+  </div>
+</div>
+
 <!-- 자가진단 추가/수정 모달 -->
 <div class="modal-overlay" id="modal-selfcheck">
   <div class="modal">
@@ -915,7 +1009,7 @@ function showPage(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   document.getElementById('nav-' + name).classList.add('active');
-  const loaders = { feedback: loadFeedback, contents: loadContents, exercise: loadExercise, diet: loadDiet, selfcheck: loadSelfCheck, users: loadUsers, sim: loadSim, config: loadConfig };
+  const loaders = { feedback: loadFeedback, contents: loadContents, exercise: loadExercise, diet: loadDiet, mealprod: loadMealProd, selfcheck: loadSelfCheck, users: loadUsers, sim: loadSim, config: loadConfig };
   if (loaders[name]) loaders[name]();
 }
 
@@ -1295,6 +1389,125 @@ async function deleteDiet(id) {
   const { error } = await sb.from('diet_recommendations').delete().eq('id', id);
   if (error) { toast('삭제 실패'); return; }
   toast('삭제 완료'); loadDiet();
+}
+
+// ===== 식단 반제품 (쿠팡) =====
+const MP_MEAL_KO = { breakfast: '아침', lunch: '점심', dinner: '저녁', snack: '간식' };
+
+// 쿠팡 주소 → { product_id, item_id, url(추적 파라미터 제거) }. 못 읽으면 null
+function mpCleanUrl(raw) {
+  try {
+    const u = new URL(raw.trim());
+    const m = u.pathname.match(/\/vp\/products\/(\d+)/);
+    if (!/(^|\.)coupang\.com$/.test(u.hostname) || !m) return null;
+    const item = u.searchParams.get('itemId');
+    return {
+      product_id: Number(m[1]),
+      item_id: item ? Number(item) : null,
+      url: `https://www.coupang.com/vp/products/${m[1]}` + (item ? `?itemId=${item}` : ''),
+    };
+  } catch { return null; }
+}
+
+function mpParseUrl() {
+  const p = mpCleanUrl(document.getElementById('mp-url').value);
+  document.getElementById('mp-url-info').textContent = p
+    ? `상품번호 ${p.product_id}` + (p.item_id ? ` · 옵션 ${p.item_id}` : '')
+    : (document.getElementById('mp-url').value ? '쿠팡 상품 주소가 아닙니다' : '');
+}
+
+async function loadMealProd() {
+  const cat = document.getElementById('mp-filter-cat').value;
+  let q = sb.from('meal_products').select('*').order('kcal').limit(500);
+  if (cat) q = q.eq('category', cat);
+  const { data, error } = await q;
+  const tbody = document.getElementById('mp-tbody');
+  if (error || !data?.length) {
+    document.getElementById('mp-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">${error ? '오류: ' + error.message : '항목 없음'}</td></tr>`; return;
+  }
+  document.getElementById('mp-count-label').textContent = `전체 ${data.length}건`;
+  tbody.innerHTML = data.map((d, i) => `
+    <tr${d.active ? '' : ' style="opacity:.45"'}>
+      <td class="text-muted">${i + 1}</td>
+      <td><a href="${d.url}" target="_blank" rel="noopener">${simEsc(d.name)}</a>${d.brand ? `<br><small class="text-muted">${simEsc(d.brand)}</small>` : ''}</td>
+      <td><span class="badge badge-gray">${d.category}</span></td>
+      <td class="text-muted">${(d.meals || []).map(m => MP_MEAL_KO[m] || m).join(', ')}</td>
+      <td>${d.kcal != null ? d.kcal + ' kcal' : '<span class="badge badge-gray">확인 필요</span>'}</td>
+      <td class="text-muted">${d.protein_g != null ? d.protein_g + 'g' : '-'}</td>
+      <td>${d.price_each != null ? d.price_each.toLocaleString() + '원' : '-'}${d.pack_count > 1 && d.price_won != null ? `<br><small class="text-muted">${d.pack_count}개 ${d.price_won.toLocaleString()}원</small>` : ''}</td>
+      <td>${d.partner_url ? '✓' : '<span class="text-muted">없음</span>'}</td>
+      <td class="text-muted">${d.checked_at || '-'}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-ghost" onclick="editMealProd(${d.id})">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteMealProd(${d.id})">삭제</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openMealProdModal(d = null) {
+  const v = (id, val) => { document.getElementById(id).value = val ?? ''; };
+  document.getElementById('mp-modal-title').textContent = d ? '식단 반제품 수정' : '식단 반제품 추가';
+  v('mp-edit-id', d?.id); v('mp-url', d?.url); v('mp-partner', d?.partner_url);
+  v('mp-name', d?.name); v('mp-brand', d?.brand); v('mp-cat', d?.category || '도시락');
+  v('mp-kcal', d?.kcal); v('mp-protein', d?.protein_g); v('mp-carb', d?.carb_g);
+  v('mp-sugar', d?.sugar_g); v('mp-fat', d?.fat_g); v('mp-sodium', d?.sodium_mg);
+  v('mp-price', d?.price_won); v('mp-pack', d?.pack_count || 1);
+  v('mp-tags', (d?.tags || []).join(', ')); v('mp-image', d?.image); v('mp-memo', d?.memo);
+  const meals = d?.meals || ['lunch', 'dinner'];
+  document.querySelectorAll('.mp-meal').forEach(c => { c.checked = meals.includes(c.value); });
+  document.getElementById('mp-active').checked = d ? d.active : true;
+  mpParseUrl();
+  openModal('modal-mealprod');
+}
+
+async function editMealProd(id) {
+  const { data } = await sb.from('meal_products').select('*').eq('id', id).single();
+  if (data) openMealProdModal(data);
+}
+
+async function saveMealProd() {
+  const id = document.getElementById('mp-edit-id').value;
+  const g = id => document.getElementById(id).value.trim();
+  const num = id => g(id) === '' ? null : Number(g(id));
+  const parsed = mpCleanUrl(g('mp-url'));
+  if (!parsed) { toast('쿠팡 상품 주소를 확인하세요'); return; }
+  if (!g('mp-name')) { toast('상품명을 입력하세요'); return; }
+  if (num('mp-kcal') == null && document.getElementById('mp-active').checked) { toast('열량(kcal)을 모르면 "앱에 보이기"를 끄고 저장하세요'); return; }
+  const partner = g('mp-partner');
+  if (partner && !/^https:\/\/link\.coupang\.com\//.test(partner)) { toast('파트너스 링크는 https://link.coupang.com/ 으로 시작해야 합니다'); return; }
+  const meals = [...document.querySelectorAll('.mp-meal:checked')].map(c => c.value);
+  const payload = {
+    ...parsed,
+    partner_url: partner || null,
+    name: g('mp-name'), brand: g('mp-brand') || null, category: g('mp-cat'),
+    meals: meals.length ? meals : ['lunch', 'dinner'],
+    kcal: num('mp-kcal') == null ? null : Math.round(num('mp-kcal')), protein_g: num('mp-protein'), carb_g: num('mp-carb'),
+    sugar_g: num('mp-sugar'), fat_g: num('mp-fat'), sodium_mg: num('mp-sodium'),
+    price_won: num('mp-price'), pack_count: Math.max(1, num('mp-pack') || 1),
+    tags: g('mp-tags') ? g('mp-tags').split(',').map(s => s.trim()).filter(Boolean) : [],
+    image: g('mp-image') || null, memo: g('mp-memo') || null,
+    active: document.getElementById('mp-active').checked,
+    checked_at: new Date().toISOString().slice(0, 10),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = id
+    ? await sb.from('meal_products').update(payload).eq('id', id)
+    : await sb.from('meal_products').insert(payload);
+  if (error) {
+    toast(error.code === '23505' ? '이미 등록된 상품(같은 옵션)입니다' : '저장 실패: ' + error.message, 3500); return;
+  }
+  toast('저장 완료 ✓'); closeModal('modal-mealprod'); loadMealProd();
+}
+
+async function deleteMealProd(id) {
+  if (!confirm('삭제하시겠습니까? (앱에서만 숨기려면 수정 → "앱에 보이기" 해제)')) return;
+  const { error } = await sb.from('meal_products').delete().eq('id', id);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료'); loadMealProd();
 }
 
 // ===== ④ 자가진단 =====
