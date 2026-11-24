@@ -768,7 +768,7 @@
     <div class="form-row">
       <label>맛별 영양정보 (한 번 사면 오는 맛마다 한 장 · 개수 합계 = <b id="mp-pack-sum">0</b>개)</label>
       <div id="mp-variants"></div>
-      <button type="button" class="btn btn-sm btn-ghost" onclick="mpAddVariant()">+ 맛 추가</button>
+      <button type="button" class="btn btn-accent" style="width:100%;padding:12px;font-size:14px" onclick="mpAddVariant({}, true)">+ 맛 추가 (영양정보 한 장 더)</button>
     </div>
     <div class="form-row">
       <label>태그 (쉼표 구분)</label>
@@ -1426,12 +1426,12 @@ const MP_VF = [
   ['protein_g', '단백질 g', 'num'], ['fiber_g', '식이섬유 g', 'num'],
 ];
 
-function mpAddVariant(v = {}) {
+function mpAddVariant(v = {}, focus = false) {
   const box = document.createElement('div');
   box.className = 'mp-var';
   box.dataset.id = v.id || '';
   box.style.cssText = 'border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px';
-  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${MP_VF.map(([k, label, t]) => `
+  box.innerHTML = `<div class="mp-var-no" style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px"></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${MP_VF.map(([k, label, t]) => `
       <label style="font-size:11px;color:var(--muted)${k === 'name' ? ';grid-column:span 2' : ''}">${label}
         <input class="mp-vf" data-k="${k}" type="${t === 'text' ? 'text' : 'number'}"${t === 'num' ? ' step="0.1"' : ''}
           value="${v[k] ?? (k === 'count_in_pack' ? 1 : '')}" oninput="mpPackSum()" style="width:100%">
@@ -1439,6 +1439,7 @@ function mpAddVariant(v = {}) {
     <div style="text-align:right;margin-top:6px"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.mp-var').remove();mpPackSum()">이 맛 빼기</button></div>`;
   document.getElementById('mp-variants').appendChild(box);
   mpPackSum();
+  if (focus) { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.querySelector('[data-k="name"]').focus(); }
 }
 
 function mpReadVariants() {
@@ -1455,6 +1456,8 @@ function mpReadVariants() {
 
 function mpPackSum() {
   document.getElementById('mp-pack-sum').textContent = mpReadVariants().reduce((s, v) => s + v.row.count_in_pack, 0);
+  const nos = document.querySelectorAll('#mp-variants .mp-var-no');
+  nos.forEach((el, i) => { el.textContent = `맛 ${i + 1} / ${nos.length}`; });
 }
 
 async function loadMealProd() {
