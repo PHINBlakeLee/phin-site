@@ -25,7 +25,7 @@ const SERVICES = [
       url: 'https://dnuvrdzkyftelzfvsvgq.supabase.co',
       anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRudXZyZHpreWZ0ZWx6ZnZzdmdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyNzg0MzIsImV4cCI6MjEwNTg1NDQzMn0.1VwvHPO_x0auY1clpzN9x1LkDiJfcPzoIz4jf30Uhzw',
     },
-    login: ['password', 'google'], reply: false,
+    login: ['google'], reply: false, // blake@phin.health 가 이 프로젝트에 구글 계정으로 있다
   },
   {
     id: 'crowd-riot', name: 'CROWD RIOT', icon: '🎮',
