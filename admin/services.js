@@ -3,7 +3,7 @@
 // anonKey 는 공개용 키(앱에도 들어 있다). service_role 키는 절대 넣지 않는다.
 //
 // supabase 가 없으면 "준비 중" 카드로 보인다.
-// login: 'google' | 'password' — 그 서비스 Supabase 에서 관리자가 로그인하는 방법
+// login: 'google' | 'password' | 'otp'(이메일 로그인 링크) — 그 서비스 Supabase 에서 관리자가 로그인하는 방법
 // reply: 문의에 답변을 쓸 수 있는 서비스인지 (admin_update_feedback 에 p_reply 가 있는지)
 const SERVICES = [
   {
@@ -23,8 +23,12 @@ const SERVICES = [
   },
   {
     id: 'crowd-riot', name: 'CROWD RIOT', icon: '🎮',
-    desc: '준비 중 — 이 서비스 전용 Supabase 를 만든 뒤 연결',
+    desc: '게임 서버 문의 — 버그 신고·제안',
     page: 'service.html?s=crowd-riot',
-    supabase: null, login: 'password', reply: true,
+    supabase: {
+      url: 'https://spnyollacrjtfpdttjih.supabase.co',
+      anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwbnlvbGxhY3JqdGZwZHR0amloIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3OTQwNTcsImV4cCI6MjExMTM3MDA1N30.F2RB5FR5qfJiWOnw-O2GkgMl2MRPHAghp_H2HjKlYIo',
+    },
+    login: 'otp', reply: true,
   },
 ];

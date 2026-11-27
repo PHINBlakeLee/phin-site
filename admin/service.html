@@ -19,6 +19,10 @@
       <input type="password" id="login-pw" placeholder="비밀번호">
       <button class="btn-primary" id="btn-pw">로그인</button>
     </div>
+    <div id="login-otp-box">
+      <input type="email" id="otp-email" placeholder="관리자 이메일">
+      <button class="btn-primary" id="btn-otp">로그인 링크 받기</button>
+    </div>
     <button class="btn-primary" id="btn-google">Google 로 로그인</button>
     <div id="login-error"></div>
     <p style="margin:18px 0 0;text-align:center"><a href="./" style="color:var(--muted)">← 서비스 선택</a></p>
@@ -111,6 +115,7 @@ $('login-title').textContent = svc.name + ' Admin';
 $('side-name').textContent = svc.name;
 $('login-pw-box').style.display = svc.login === 'password' ? 'block' : 'none';
 $('btn-google').style.display = svc.login === 'google' ? 'block' : 'none';
+$('login-otp-box').style.display = svc.login === 'otp' ? 'block' : 'none';
 $('reply-row').style.display = svc.reply ? 'block' : 'none';
 
 const sb = supabase.createClient(svc.supabase.url, svc.supabase.anonKey);
@@ -128,6 +133,12 @@ sb.auth.onAuthStateChange(() => boot());
 boot();
 
 $('btn-google').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } });
+// 이메일로 로그인 링크를 받는 방식(비밀번호 없음). 링크를 누르면 이 화면으로 돌아와 로그인된다.
+$('btn-otp').onclick = async () => {
+  const { error } = await sb.auth.signInWithOtp({ email: $('otp-email').value.trim(), options: { emailRedirectTo: location.origin + location.pathname + location.search } });
+  $('login-error').style.color = error ? '' : 'var(--accent)';
+  $('login-error').textContent = error ? '보내지 못했습니다: ' + error.message : '메일을 보냈습니다. 받은 편지함의 링크를 눌러 주세요.';
+};
 $('btn-pw').onclick = async () => {
   const { error } = await sb.auth.signInWithPassword({ email: $('login-email').value.trim(), password: $('login-pw').value });
   $('login-error').textContent = error ? '로그인에 실패했습니다.' : '';
