@@ -798,7 +798,7 @@ async function doLogin() {
 
 async function doLogout() {
   await sb.auth.signOut();
-  location.reload();
+  location.href = './';
 }
 
 async function initApp() {
