@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-box">
+    <h1 id="login-title"></h1>
+    <p>개발자 전용 관리 콘솔</p>
+    <div id="login-pw-box">
+      <input type="email" id="login-email" placeholder="이메일">
+      <input type="password" id="login-pw" placeholder="비밀번호">
+      <button class="btn-primary" id="btn-pw">로그인</button>
+    </div>
+    <button class="btn-primary" id="btn-google">Google 로 로그인</button>
+    <div id="login-error"></div>
+    <p style="margin:18px 0 0;text-align:center"><a href="./" style="color:var(--muted)">← 서비스 선택</a></p>
+  </div>
+</div>
+
+<div id="app">
+  <div class="sidebar">
+    <div class="sidebar-logo"><span id="side-name"></span><small>Admin Console</small></div>
+    <div class="nav-item active"><span class="nav-icon">📋</span> 문의 관리</div>
+    <a class="nav-item" href="./"><span class="nav-icon">🚪</span> 서비스 선택</a>
+    <div class="sidebar-footer"><button id="btn-logout">로그아웃</button></div>
+  </div>
+  <div class="main">
+    <div class="page active">
+      <div class="page-title">📋 문의 관리</div>
+      <div class="page-sub" id="who"></div>
+      <div class="filters">
+        <select id="f-type">
+          <option value="">전체 유형</option>
+          <option value="bug">🐛 버그</option>
+          <option value="feature">💡 제안</option>
+          <option value="other">💬 기타</option>
+        </select>
+        <select id="f-status">
+          <option value="">전체 상태</option>
+          <option value="new">접수중</option>
+          <option value="in_progress">진행중</option>
+          <option value="done">완료</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="count">전체</h3></div>
+        <table>
+          <thead><tr><th>#</th><th>유형</th><th>제목</th><th>내용</th><th>닉네임</th><th>상태</th><th>날짜</th><th>액션</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>문의 상세</h3>
+    <div id="detail"></div>
+    <div class="form-row" id="reply-row" style="margin-top:16px">
+      <label>관리자 답변</label>
+      <textarea id="reply" rows="3" placeholder="답변을 입력하세요..."></textarea>
+    </div>
+    <div class="form-row">
+      <label>상태 변경</label>
+      <select id="status-sel">
+        <option value="new">접수중</option>
+        <option value="in_progress">진행중</option>
+        <option value="done">완료</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-close">닫기</button>
+      <button class="btn btn-accent" id="btn-save">저장</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="services.js"></script>
+<script>
+// 서비스별 문의 콘솔. 사용자가 쓴 글은 전부 textContent 로만 넣는다(innerHTML 사용 안 함) — XSS 방지.
+const svc = SERVICES.find(s => s.id === new URLSearchParams(location.search).get('s'));
+const $ = id => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === 'class' ? (e.className = v) : e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+};
+const TYPE = { bug: ['🐛 버그', 'badge-red'], feature: ['💡 제안', 'badge-purple'], other: ['💬 기타', 'badge-gray'] };
+const STATUS = { new: ['접수중', 'badge-gray'], in_progress: ['진행중', 'badge-warn'], done: ['완료', 'badge-green'] };
+const badge = (map, k) => { const [l, c] = map[k] || [String(k), 'badge-gray']; return h('span', { class: 'badge ' + c }, l); };
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), ms); }
+
+if (!svc || !svc.supabase) {
+  document.body.textContent = '연결되지 않은 서비스입니다. ';
+  document.body.append(h('a', { href: './' }, '← 서비스 선택'));
+  throw new Error('no service');
+}
+document.title = svc.name + ' Admin';
+$('login-title').textContent = svc.name + ' Admin';
+$('side-name').textContent = svc.name;
+$('login-pw-box').style.display = svc.login === 'password' ? 'block' : 'none';
+$('btn-google').style.display = svc.login === 'google' ? 'block' : 'none';
+$('reply-row').style.display = svc.reply ? 'block' : 'none';
+
+const sb = supabase.createClient(svc.supabase.url, svc.supabase.anonKey);
+let rows = [], current = null;
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  $('login-screen').style.display = session ? 'none' : 'flex';
+  $('app').style.display = session ? 'flex' : 'none';
+  if (!session) return;
+  $('who').textContent = (session.user.email || '') + ' — 이 서비스 전용 DB의 문의만 보입니다';
+  load();
+}
+sb.auth.onAuthStateChange(() => boot());
+boot();
+
+$('btn-google').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } });
+$('btn-pw').onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $('login-email').value.trim(), password: $('login-pw').value });
+  $('login-error').textContent = error ? '로그인에 실패했습니다.' : '';
+};
+$('login-pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-pw').click(); });
+$('btn-logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('f-type').onchange = $('f-status').onchange = () => load();
+$('btn-close').onclick = () => $('modal').classList.remove('open');
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) $('modal').classList.remove('open'); });
+
+const fmt = d => d ? new Date(d).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+
+async function load() {
+  const { data, error } = await sb.rpc('admin_list_feedback', { p_type: $('f-type').value || null, p_status: $('f-status').value || null });
+  const tb = $('tbody'); tb.replaceChildren();
+  if (error) {
+    $('count').textContent = '전체 0건';
+    tb.append(h('tr', {}, h('td', { colspan: 8, class: 'empty' }, '못 불러왔어요: ' + error.message + ' (이 서비스의 app_admins 등록을 확인해 주세요)')));
+    return;
+  }
+  rows = data;
+  $('count').textContent = `전체 ${data.length}건`;
+  if (!data.length) { tb.append(h('tr', {}, h('td', { colspan: 8, class: 'empty' }, '문의 없음'))); return; }
+  data.forEach((f, i) => {
+    const btn = h('button', { class: 'btn btn-sm btn-ghost' }, '상세');
+    btn.onclick = () => openDetail(f);
+    tb.append(h('tr', {},
+      h('td', { class: 'text-muted' }, String(i + 1)),
+      h('td', {}, badge(TYPE, f.type)),
+      h('td', { class: 'text-clamp' }, f.title ?? '-'),
+      h('td', { class: 'text-clamp text-muted' }, f.content ?? '-'),
+      h('td', {}, f.nickname ?? '익명'),
+      h('td', {}, badge(STATUS, f.status)),
+      h('td', { class: 'text-muted' }, fmt(f.created_at)),
+      h('td', {}, btn)));
+  });
+}
+
+function openDetail(f) {
+  current = f;
+  const box = h('div', { style: 'background:var(--bg);border-radius:8px;padding:14px;margin-bottom:12px' },
+    h('div', { style: 'display:flex;gap:8px;margin-bottom:8px' }, badge(TYPE, f.type), badge(STATUS, f.status)),
+    h('div', { style: 'font-weight:600;margin-bottom:6px' }, f.title ?? ''),
+    h('div', { class: 'prewrap', style: 'color:var(--muted);font-size:13px;line-height:1.6' }, f.content ?? ''),
+    h('div', { style: 'margin-top:10px;font-size:12px;color:var(--muted)' }, `작성자: ${f.nickname ?? '익명'} · ${fmt(f.created_at)}`));
+  if (f.admin_reply) box.append(h('div', { class: 'reply-box' }, h('b', {}, '기존 답변: '), f.admin_reply));
+  $('detail').replaceChildren(box);
+  $('reply').value = f.admin_reply || '';
+  $('status-sel').value = f.status;
+  $('modal').classList.add('open');
+}
+
+$('btn-save').onclick = async () => {
+  if (!current) return;
+  const args = { p_id: current.id, p_status: $('status-sel').value };
+  if (svc.reply) args.p_reply = $('reply').value.trim() || null;
+  const { data, error } = await sb.rpc('admin_update_feedback', args);
+  if (error || !data || data.ok !== true) { toast('저장 실패: ' + (error ? error.message : JSON.stringify(data)), 4000); return; }
+  toast('저장 완료 ✓');
+  $('modal').classList.remove('open');
+  load();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PHIN Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="admin.css">
+<meta name="robots" content="noindex">
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>PHIN <b style="color:var(--accent)">Admin</b></h1>
+    <p>개발자 전용 관리 콘솔</p>
+    <input type="email" id="login-email" placeholder="이메일" value="blake@phin.health">
+    <input type="password" id="login-pw" placeholder="비밀번호">
+    <button class="btn-primary" onclick="doLogin()">로그인</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <span>P<b>HIN</b></span>
+      <small>Admin Console</small>
+    </div>
+    <div class="nav-item active" onclick="showPage('feedback')" id="nav-feedback">
+      <span class="nav-icon">📋</span> 피드백 관리
+    </div>
+    <div class="nav-item" onclick="showPage('contents')" id="nav-contents">
+      <span class="nav-icon">💬</span> 격언·팁·사자성어
+    </div>
+    <div class="nav-item" onclick="showPage('exercise')" id="nav-exercise">
+      <span class="nav-icon">🏋️</span> 운동법
+    </div>
+    <div class="nav-item" onclick="showPage('diet')" id="nav-diet">
+      <span class="nav-icon">🥗</span> 식단·조리법
+    </div>
+    <div class="nav-item" onclick="showPage('mealprod')" id="nav-mealprod">
+      <span class="nav-icon">🍱</span> 식단 반제품
+    </div>
+    <div class="nav-item" onclick="showPage('selfcheck')" id="nav-selfcheck">
+      <span class="nav-icon">🩺</span> 자가진단 문항
+    </div>
+    <div class="nav-item" onclick="showPage('users')" id="nav-users">
+      <span class="nav-icon">👥</span> 사용자 현황
+    </div>
+    <div class="nav-item" onclick="showPage('sim')" id="nav-sim">
+      <span class="nav-icon">🧪</span> 테스트
+    </div>
+    <div class="nav-item" onclick="showPage('config')" id="nav-config">
+      <span class="nav-icon">⚙️</span> 앱 설정
+    </div>
+    <a class="nav-item" href="./"><span class="nav-icon">🚪</span> 서비스 선택</a>
+    <div class="sidebar-footer">
+      <button onclick="doLogout()">로그아웃</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- ① 피드백 관리 -->
+    <div class="page active" id="page-feedback">
+      <div class="page-title">📋 피드백 관리</div>
+      <div class="page-sub">사용자 의견 전체 조회 (비공개 포함)</div>
+      <div class="filters">
+        <select id="fb-filter-cat" onchange="loadFeedback()">
+          <option value="">전체 유형</option>
+          <option value="bug">🐛 버그/오류</option>
+          <option value="request">💡 기능 요청</option>
+          <option value="other">💬 기타</option>
+        </select>
+        <select id="fb-filter-status" onchange="loadFeedback()">
+          <option value="">전체 상태</option>
+          <option value="received">접수중</option>
+          <option value="reviewing">진행중</option>
+          <option value="done">완료</option>
+        </select>
+        <select id="fb-filter-public" onchange="loadFeedback()">
+          <option value="">전체 공개</option>
+          <option value="true">공개</option>
+          <option value="false">비공개</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="fb-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>유형</th><th>제목</th><th>내용</th><th>닉네임</th>
+            <th>공개</th><th>상태</th><th>투표</th><th>날짜</th><th>액션</th>
+          </tr></thead>
+          <tbody id="fb-tbody"><tr><td colspan="10" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ② 격언·팁·사자성어 -->
+    <div class="page" id="page-contents">
+      <div class="page-title">💬 격언·팁·사자성어</div>
+      <div class="page-sub">daily_contents 테이블 — quote(격언) · idiom(사자성어) · health(건강팁)</div>
+      <div class="filters">
+        <select id="dc-filter-type" onchange="loadContents()">
+          <option value="">전체 유형</option>
+          <option value="quote">📜 격언</option>
+          <option value="idiom">🈲 사자성어</option>
+          <option value="health">💊 건강팁</option>
+        </select>
+        <button class="btn btn-accent" onclick="openContentsModal('quote')">+ 새로 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="dc-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>유형</th><th>카테고리</th><th>제목(main)</th><th>부제(sub)</th>
+            <th>본문</th><th>출처</th><th>영문</th><th>날짜</th><th>액션</th>
+          </tr></thead>
+          <tbody id="dc-tbody"><tr><td colspan="10" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ③ 운동법 -->
+    <div class="page" id="page-exercise">
+      <div class="page-title">🏋️ 운동법</div>
+      <div class="page-sub">daily_contents 테이블 — type='exercise' 필터</div>
+      <div class="filters">
+        <select id="ex-filter-cat" onchange="loadExercise()">
+          <option value="">전체 카테고리</option>
+          <option value="cardio">유산소</option>
+          <option value="strength">근력</option>
+          <option value="flex">유연성·사색</option>
+        </select>
+        <button class="btn btn-accent" onclick="openExerciseModal()">+ 새로 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="ex-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>카테고리</th><th>운동명(main)</th><th>부제(sub)</th>
+            <th>설명(body)</th><th>영문</th><th>날짜</th><th>액션</th>
+          </tr></thead>
+          <tbody id="ex-tbody"><tr><td colspan="8" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ④ 식단·조리법 -->
+    <div class="page" id="page-diet">
+      <div class="page-title">🥗 식단·조리법</div>
+      <div class="page-sub">diet_recommendations 테이블 관리</div>
+      <div class="filters">
+        <select id="diet-filter-budget" onchange="loadDiet()">
+          <option value="">전체 예산</option>
+          <option value="실속형">실속형</option>
+          <option value="표준형">표준형</option>
+          <option value="프리미엄">프리미엄</option>
+        </select>
+        <button class="btn btn-accent" onclick="openDietModal()">+ 새로 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="diet-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>메뉴명</th><th>상황</th><th>예산</th><th>칼로리</th>
+            <th>영양 포커스</th><th>알레르겐</th><th>액션</th>
+          </tr></thead>
+          <tbody id="diet-tbody"><tr><td colspan="8" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 식단 반제품 (쿠팡) -->
+    <div class="page" id="page-mealprod">
+      <div class="page-title">🍱 식단 반제품</div>
+      <div class="page-sub">meal_products + meal_product_variants — 쿠팡 건강 도시락·곤약면·간식. 영양정보는 맛별로 1개(1회 제공량) 기준. 앱에는 kcal을 넣은 맛만 보입니다</div>
+      <div class="filters">
+        <select id="mp-filter-cat" onchange="loadMealProd()">
+          <option value="">전체 분류</option>
+          <option>도시락</option><option>면·국</option><option>밥·죽</option><option>샐러드</option>
+          <option>단백질</option><option>간식</option><option>음료</option>
+        </select>
+        <button class="btn btn-accent" onclick="openMealProdModal()">+ 쿠팡 링크로 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="mp-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>상품명</th><th>역할</th><th>분류</th><th>맛 (영양 입력)</th><th>kcal</th>
+            <th>1개 가격</th><th>파트너스</th><th>확인일</th><th>액션</th>
+          </tr></thead>
+          <tbody id="mp-tbody"><tr><td colspan="10" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ④ 자가진단 문항 -->
+    <div class="page" id="page-selfcheck">
+      <div class="page-title">🩺 자가진단 문항</div>
+      <div class="page-sub">self_check_items 테이블 관리</div>
+      <div class="filters">
+        <select id="sc-filter-marker" onchange="loadSelfCheck()">
+          <option value="">전체 마커</option>
+          <option value="scalp">두피·모발</option><option value="brain">뇌·정신</option>
+          <option value="eye">눈</option><option value="ear">귀</option>
+          <option value="teeth">치아·구강</option><option value="thyroid">갑상선</option>
+          <option value="lung">폐·호흡기</option><option value="heart">심장</option>
+          <option value="breast">유방</option><option value="liver">간·담</option>
+          <option value="stomach">위</option><option value="pancreas">췌장·대사</option>
+          <option value="kidney">신장·비뇨</option><option value="colon">대장·장</option>
+          <option value="genital">생식기</option><option value="spine">척추</option>
+          <option value="joint">관절·뼈</option>
+        </select>
+        <select id="sc-filter-sex" onchange="loadSelfCheck()">
+          <option value="">전체 성별</option>
+          <option value="any">공통</option>
+          <option value="male">남성</option>
+          <option value="female">여성</option>
+        </select>
+        <button class="btn btn-accent" onclick="openSelfCheckModal()">+ 새로 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="sc-count-label">전체</h3></div>
+        <table>
+          <thead><tr>
+            <th>#</th><th>마커</th><th>한글명</th><th>성별</th><th>나이</th><th>문항</th>
+            <th>색반영</th><th>순서</th><th>액션</th>
+          </tr></thead>
+          <tbody id="sc-tbody"><tr><td colspan="9" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ⑤ 사용자 현황 -->
+    <div class="page" id="page-users">
+      <div class="page-title">👥 사용자 현황</div>
+      <div class="page-sub">읽기 전용 — 실시간 현황</div>
+      <div class="stats-grid" id="user-stats">
+        <div class="stat-card"><div class="label">전체 가입자</div><div class="value" id="stat-total">-</div></div>
+        <div class="stat-card"><div class="label">THE PHiN</div><div class="value" id="stat-phin" style="color:var(--accent)">-</div></div>
+        <div class="stat-card"><div class="label">평균 점수</div><div class="value" id="stat-avg">-</div></div>
+        <div class="stat-card"><div class="label">평균 신체나이</div><div class="value" id="stat-age">-</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>티어 분포</h3></div>
+        <table>
+          <thead><tr><th>티어</th><th>점수 구간</th><th>인원</th><th>비율</th></tr></thead>
+          <tbody id="tier-tbody"><tr><td colspan="4" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>최근 가입자 — 점수엔진 수치 전체</h3><span class="text-muted" style="font-size:12px">최근 20명 · 행 클릭 시 전체 상세</span></div>
+        <div style="overflow-x:auto">
+        <table style="min-width:1800px">
+          <thead><tr>
+            <th>#</th><th>닉네임</th><th>이메일</th><th>성별</th><th>나이</th><th>신체나이</th>
+            <th>PHIN점수</th><th>표시점수</th><th>티어</th>
+            <th>BMI</th><th>허리(cm)</th>
+            <th>흡연</th><th>흡연량/일</th><th>흡연년수</th><th>금연개월</th>
+            <th>음주</th><th>주당알코올(g)</th><th>금주개월</th>
+            <th>수면(h)</th><th>스트레스</th>
+            <th>운동일/주</th><th>운동분</th><th>CardioLv</th>
+            <th>식사유형</th><th>폭식패턴</th>
+            <th>혈압(수/이)</th><th>혈당</th><th>총콜레스테롤</th><th>LDL</th><th>HDL</th><th>중성지방</th>
+            <th>ALT</th><th>AST</th><th>GGT</th>
+            <th>OCR수</th><th>가입일</th>
+          </tr></thead>
+          <tbody id="users-tbody"><tr><td colspan="36" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+        </div>
+      </div>
+
+      <!-- 유저 상세 모달 -->
+      <div class="modal-overlay" id="modal-user-detail">
+        <div class="modal" style="width:680px">
+          <h3 id="user-detail-title">유저 상세</h3>
+          <div id="user-detail-content"></div>
+          <div class="modal-actions">
+            <button class="btn btn-danger" onclick="confirmDeleteUser()">🗑 앱 데이터 삭제</button>
+            <button class="btn btn-ghost" onclick="closeModal('modal-user-detail')">닫기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑦ 테스트 (E2E 가상 사용자 시뮬레이션) -->
+    <div class="page" id="page-sim">
+      <div class="page-title">🧪 테스트 · 가상 사용자</div>
+      <div class="page-sub">sim_personas / sim_runs — 실행은 외부 러너가 기록, 여기선 정의와 결과 조회</div>
+      <div class="filters">
+        <button class="btn btn-accent" onclick="openSimPersona()">+ 새 페르소나</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>페르소나</h3></div>
+        <table>
+          <thead><tr><th>이름</th><th>나이/성별</th><th>메모</th><th>수정일</th><th>액션</th></tr></thead>
+          <tbody id="sim-persona-tbody"><tr><td colspan="5" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+          <h3>시뮬레이션 추이 (sim 계정 실제 저장 데이터)</h3>
+          <button class="btn btn-ghost" onclick="showSimIssues()">⚠️ 발생 오류 · 수정 여부</button>
+        </div>
+        <div class="filters">
+          <select id="sim-trend-user" onchange="loadSimTrend()"><option value="">계정 선택</option></select>
+        </div>
+        <div id="sim-trend-body" class="text-muted" style="padding:8px">계정을 선택하세요</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>실행 목록</h3></div>
+        <table>
+          <thead><tr><th>실행 시각</th><th>페르소나</th><th>상태</th><th>FAIL</th><th>액션</th></tr></thead>
+          <tbody id="sim-run-tbody"><tr><td colspan="5" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ⑥ 앱 설정 -->
+    <div class="page" id="page-config">
+      <div class="page-title">⚙️ 앱 설정</div>
+      <div class="page-sub">app_config 테이블 — key/value 설정값</div>
+      <div class="filters">
+        <button class="btn btn-accent" onclick="openConfigModal()">+ 새 설정 추가</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="config-count-label">전체</h3></div>
+        <table>
+          <thead><tr><th>#</th><th>키</th><th>값</th><th>수정일</th><th>액션</th></tr></thead>
+          <tbody id="config-tbody"><tr><td colspan="5" class="loading">로딩 중...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+<!-- 페르소나 편집 모달 -->
+<div class="modal-overlay" id="modal-sim-persona">
+  <div class="modal" style="width:760px;max-width:95vw;max-height:90vh;overflow:auto">
+    <h3 id="sim-persona-title">페르소나 편집</h3>
+    <div class="form-row"><label>이름</label><input id="sp-name" placeholder="예: 흡연 직장인 A"></div>
+    <div class="form-row"><label>메모</label><input id="sp-memo" placeholder="시나리오 설명"></div>
+    <h4 style="margin:14px 0 8px">온보딩 프로필 (엔진 입력)</h4>
+    <div id="sp-profile-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px"></div>
+    <h4 style="margin:18px 0 8px">D1~D7 일별 계획</h4>
+    <table>
+      <thead><tr><th>일차</th><th>기록</th><th>수면</th><th>운동</th><th>음주(g)</th><th>물(ml)</th><th>미션</th></tr></thead>
+      <tbody id="sp-plan-tbody"></tbody>
+    </table>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-sim-persona')">닫기</button>
+      <button class="btn btn-accent" onclick="saveSimPersona()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 발생 오류 · 수정 여부 모달 -->
+<div class="modal-overlay" id="modal-sim-issues">
+  <div class="modal" style="width:900px;max-width:95vw;max-height:90vh;overflow:auto">
+    <h3>발생 오류 · 수정 여부</h3>
+    <div class="page-sub" style="margin-bottom:10px">출처: docs/261005_phin_시뮬레이션_발견문제.md · 클라우드 작업 결과(docs/261010_phin_클라우드_작업결과.md). 상태는 코드 기준이며, 실기기 검증은 별도.</div>
+    <table>
+      <thead><tr><th>번호</th><th>내용</th><th>수정 여부</th><th>상태</th></tr></thead>
+      <tbody id="sim-issues-tbody"></tbody>
+    </table>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-sim-issues')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 실행 결과 모달 -->
+<div class="modal-overlay" id="modal-sim-run">
+  <div class="modal" style="width:900px;max-width:95vw;max-height:90vh;overflow:auto">
+    <h3 id="sim-run-title">실행 결과</h3>
+    <h4 style="margin:12px 0 6px">점수 추이</h4>
+    <div id="sr-chart"></div>
+    <h4 style="margin:16px 0 6px">D1~D7 스크린샷</h4>
+    <div id="sr-shots" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+      <div><h4 style="margin-bottom:6px">발생 팝업</h4><ul id="sr-popups" style="font-size:13px;padding-left:18px"></ul></div>
+      <div><h4 style="margin-bottom:6px">미션 목록</h4><ul id="sr-missions" style="font-size:13px;padding-left:18px"></ul></div>
+    </div>
+    <h4 style="margin:16px 0 6px;color:var(--danger)">자동 FAIL</h4>
+    <ul id="sr-fails" style="font-size:13px;padding-left:18px"></ul>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-sim-run')">닫기</button>
+    </div>
+  </div>
+</div>
+</div><!-- /app -->
+
+<!-- ===== MODALS ===== -->
+
+<!-- 피드백 상세 모달 -->
+<div class="modal-overlay" id="modal-feedback">
+  <div class="modal">
+    <h3>피드백 상세</h3>
+    <div id="fb-detail-content"></div>
+    <div class="form-row" style="margin-top:16px">
+      <label>관리자 답변</label>
+      <textarea id="fb-reply-text" rows="3" placeholder="답변을 입력하세요..."></textarea>
+    </div>
+    <div class="form-row">
+      <label>상태 변경</label>
+      <select id="fb-status-select">
+        <option value="received">접수중</option>
+        <option value="reviewing">진행중</option>
+        <option value="done">완료</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-feedback')">닫기</button>
+      <button class="btn btn-accent" onclick="saveFeedback()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 콘텐츠 추가/수정 모달 -->
+<div class="modal-overlay" id="modal-contents">
+  <div class="modal">
+    <h3 id="contents-modal-title">콘텐츠 추가</h3>
+    <input type="hidden" id="contents-edit-id">
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>유형 *</label>
+        <select id="dc-type">
+          <option value="quote">📜 격언</option>
+          <option value="idiom">🈲 사자성어</option>
+          <option value="health">💊 건강팁</option>
+          <option value="exercise">🏋️ 운동법</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>카테고리</label>
+        <input id="dc-category" placeholder="예: 건강, 동기, 명상">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>제목 (main) *</label>
+      <input id="dc-main" placeholder="격언 제목 또는 사자성어 (한국어)">
+    </div>
+    <div class="form-row">
+      <label>부제 (sub)</label>
+      <input id="dc-sub" placeholder="한줄 해석 또는 부제 (한국어)">
+    </div>
+    <div class="form-row">
+      <label>본문 (body)</label>
+      <textarea id="dc-body" placeholder="상세 설명 또는 해설 (한국어)"></textarea>
+    </div>
+    <div class="form-row">
+      <label>출처 (source)</label>
+      <input id="dc-source" placeholder="예: 논어, WHO, 아리스토텔레스">
+    </div>
+    <div style="margin:14px 0 8px;font-size:12px;font-weight:700;color:var(--accent2)">🌐 영문 (선택)</div>
+    <div class="form-row">
+      <label>제목 영문 (main_en)</label>
+      <input id="dc-main-en" placeholder="English title">
+    </div>
+    <div class="form-row">
+      <label>부제 영문 (sub_en)</label>
+      <input id="dc-sub-en" placeholder="English subtitle">
+    </div>
+    <div class="form-row">
+      <label>본문 영문 (body_en)</label>
+      <textarea id="dc-body-en" placeholder="English description"></textarea>
+    </div>
+    <div class="form-row">
+      <label>출처 영문 (source_en)</label>
+      <input id="dc-source-en" placeholder="e.g. Analects, WHO, Aristotle">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-contents')">취소</button>
+      <button class="btn btn-accent" onclick="saveContents()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 식단 추가/수정 모달 -->
+<div class="modal-overlay" id="modal-diet">
+  <div class="modal">
+    <h3 id="diet-modal-title">식단·조리법 추가</h3>
+    <input type="hidden" id="diet-edit-id">
+    <div class="form-row">
+      <label>메뉴명 *</label>
+      <input id="diet-menu" placeholder="예: 된장국 + 현미밥">
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>상황</label>
+        <input id="diet-situation" placeholder="예: 다이어트, 근력증가">
+      </div>
+      <div class="form-row">
+        <label>예산</label>
+        <select id="diet-budget">
+          <option value="실속형">실속형</option>
+          <option value="표준형">표준형</option>
+          <option value="프리미엄">프리미엄</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>칼로리 (kcal)</label>
+        <input id="diet-kcal" type="number" placeholder="500">
+      </div>
+      <div class="form-row">
+        <label>영양 포커스</label>
+        <input id="diet-nutrition" placeholder="예: 단백질, 저탄수">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>재료</label>
+      <textarea id="diet-ingredients" placeholder="주재료, 조리 방법 등"></textarea>
+    </div>
+    <div class="form-row">
+      <label>알레르겐 태그 (쉼표 구분)</label>
+      <input id="diet-allergen" placeholder="예: 글루텐, 유제품, 견과류">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-diet')">취소</button>
+      <button class="btn btn-accent" onclick="saveDiet()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 식단 반제품 추가/수정 모달 -->
+<div class="modal-overlay" id="modal-mealprod">
+  <div class="modal">
+    <h3 id="mp-modal-title">식단 반제품 추가</h3>
+    <input type="hidden" id="mp-edit-id">
+    <div class="form-row">
+      <label>쿠팡 상품 주소 * (검색 결과에서 연 주소 그대로 붙여 넣기)</label>
+      <input id="mp-url" placeholder="https://www.coupang.com/vp/products/..." oninput="mpParseUrl()">
+      <small class="text-muted" id="mp-url-info"></small>
+    </div>
+    <div class="form-row">
+      <label>파트너스 링크 (link.coupang.com/… — 이 링크로 사야 수수료가 생깁니다)</label>
+      <input id="mp-partner" placeholder="https://link.coupang.com/a/...">
+    </div>
+    <div class="form-row">
+      <label>상품명 *</label>
+      <input id="mp-name" placeholder="예: 저당 닭가슴살 현미 도시락 6종">
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label>브랜드</label><input id="mp-brand"></div>
+      <div class="form-row">
+        <label>분류</label>
+        <select id="mp-cat">
+          <option>도시락</option><option>면·국</option><option>밥·죽</option><option>샐러드</option>
+          <option>단백질</option><option>간식</option><option>음료</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>끼니 (여러 개 가능)</label>
+      <div class="flex-gap">
+        <label><input type="checkbox" class="mp-meal" value="breakfast"> 아침</label>
+        <label><input type="checkbox" class="mp-meal" value="lunch"> 점심</label>
+        <label><input type="checkbox" class="mp-meal" value="dinner"> 저녁</label>
+        <label><input type="checkbox" class="mp-meal" value="snack"> 간식</label>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>역할</label>
+        <select id="mp-role">
+          <option value="meal">한 끼 완성 (주 식사)</option>
+          <option value="rescue">배고플 때 (허기 달래기)</option>
+          <option value="protein">단백질 보충</option>
+          <option value="base">밥·면 대체 (반찬 필요 — 추천 제외)</option>
+        </select>
+      </div>
+      <div class="form-row"><label>판매 가격 (원, 한 번 살 때 전체)</label><input id="mp-price" type="number"></div>
+    </div>
+    <div class="form-row">
+      <label>맛별 영양정보 (한 번 사면 오는 맛마다 한 장 · 개수 합계 = <b id="mp-pack-sum">0</b>개)</label>
+      <div id="mp-variants"></div>
+      <button type="button" class="btn btn-accent" style="width:100%;padding:12px;font-size:14px" onclick="mpAddVariant({}, true)">+ 맛 추가 (영양정보 한 장 더)</button>
+    </div>
+    <div class="form-row">
+      <label>태그 (쉼표 구분)</label>
+      <input id="mp-tags" placeholder="예: 저당, 고단백, 포만감, 전자레인지">
+    </div>
+    <div class="form-row"><label>이미지 주소</label><input id="mp-image"></div>
+    <div class="form-row"><label>메모</label><textarea id="mp-memo" placeholder="맛 종류, 조리법 등"></textarea></div>
+    <div class="form-row"><label><input type="checkbox" id="mp-active" checked> 앱에 보이기</label></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-mealprod')">취소</button>
+      <button class="btn btn-accent" onclick="saveMealProd()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 자가진단 추가/수정 모달 -->
+<div class="modal-overlay" id="modal-selfcheck">
+  <div class="modal">
+    <h3 id="sc-modal-title">자가진단 문항 추가</h3>
+    <input type="hidden" id="sc-edit-id">
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>마커 *</label>
+        <select id="sc-marker">
+          <option value="scalp">두피·모발</option><option value="brain">뇌·정신</option>
+          <option value="eye">눈</option><option value="ear">귀</option>
+          <option value="teeth">치아·구강</option><option value="thyroid">갑상선</option>
+          <option value="lung">폐·호흡기</option><option value="heart">심장</option>
+          <option value="breast">유방</option><option value="liver">간·담</option>
+          <option value="stomach">위</option><option value="pancreas">췌장·대사</option>
+          <option value="kidney">신장·비뇨</option><option value="colon">대장·장</option>
+          <option value="genital">생식기</option><option value="spine">척추</option>
+          <option value="joint">관절·뼈</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>성별</label>
+        <select id="sc-sex">
+          <option value="any">공통</option>
+          <option value="male">남성</option>
+          <option value="female">여성</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>최소 나이</label>
+        <input id="sc-age-min" type="number" placeholder="20">
+      </div>
+      <div class="form-row">
+        <label>최대 나이</label>
+        <input id="sc-age-max" type="number" placeholder="99">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>문항 *</label>
+      <textarea id="sc-question" placeholder="자가진단 질문 내용"></textarea>
+    </div>
+    <div class="form-row">
+      <label>안내문 (guide)</label>
+      <textarea id="sc-guide" placeholder="결과에 따른 안내 또는 전문의 권유 문구"></textarea>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>색 반영 여부</label>
+        <select id="sc-color">
+          <option value="true">반영 (색 변경)</option>
+          <option value="false">미반영 (전문가 의뢰)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>표시 순서</label>
+        <input id="sc-order" type="number" placeholder="1">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-selfcheck')">취소</button>
+      <button class="btn btn-accent" onclick="saveSelfCheck()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 자가진단 마커 프리뷰 모달 -->
+<div class="modal-overlay" id="modal-sc-preview">
+  <div class="modal" style="width:400px;max-width:95vw">
+    <div id="sc-preview-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-sc-preview')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 운동법 추가/수정 모달 -->
+<div class="modal-overlay" id="modal-exercise">
+  <div class="modal" style="width:580px">
+    <h3 id="ex-modal-title">운동법 추가</h3>
+    <input type="hidden" id="ex-edit-id">
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>분류 (type) *</label>
+        <select id="ex-type">
+          <option value="strength">근력</option>
+          <option value="cardio">유산소</option>
+          <option value="flex">유연성·사색</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>부위 (part)</label>
+        <input id="ex-part" placeholder="예: 하체, 상체, 코어, 전신, 유연성, 유산소">
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>공식 운동명 (official_name) *</label>
+        <input id="ex-official" placeholder="예: 스쿼트">
+      </div>
+      <div class="form-row">
+        <label>친근한 이름 (kind_name)</label>
+        <input id="ex-kind" placeholder="예: 앉았다 일어나기">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>동작 설명 (guide1) *</label>
+      <textarea id="ex-guide1" placeholder="정석 동작 설명"></textarea>
+    </div>
+    <div class="form-row">
+      <label>격려 코멘트 (guide2)</label>
+      <textarea id="ex-guide2" placeholder="장난스러운 격려 문구"></textarea>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>장소 (쉼표 구분)</label>
+        <input id="ex-locations" placeholder="예: home, park, office">
+      </div>
+      <div class="form-row">
+        <label>기구 (쉼표 구분)</label>
+        <input id="ex-equipment" placeholder="없으면 비워두세요">
+      </div>
+    </div>
+    <div style="margin:14px 0 8px;font-size:12px;font-weight:700;color:var(--accent2)">🌐 영문 (선택)</div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>공식명 영문</label>
+        <input id="ex-official-en" placeholder="e.g. Squat">
+      </div>
+      <div class="form-row">
+        <label>친근한 이름 영문</label>
+        <input id="ex-kind-en" placeholder="e.g. Sit and Stand">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>동작 설명 영문</label>
+      <textarea id="ex-guide1-en" placeholder="English guide"></textarea>
+    </div>
+    <div class="form-row">
+      <label>격려 코멘트 영문</label>
+      <textarea id="ex-guide2-en" placeholder="English encouragement"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-exercise')">취소</button>
+      <button class="btn btn-accent" onclick="saveExercise()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 앱 설정 모달 -->
+<div class="modal-overlay" id="modal-config">
+  <div class="modal">
+    <h3 id="config-modal-title">설정 추가</h3>
+    <input type="hidden" id="config-edit-key">
+    <div class="form-row">
+      <label>키 (key) *</label>
+      <input id="config-key" placeholder="예: max_gpt_calls_per_day">
+    </div>
+    <div class="form-row">
+      <label>값 (value — JSON 형식)</label>
+      <textarea id="config-value" placeholder='예: 50 또는 "text" 또는 {"key":"val"}'></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-config')">취소</button>
+      <button class="btn btn-accent" onclick="saveConfig()">저장</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===== SUPABASE 설정 =====
+const SUPABASE_URL = 'https://ytseevffdonnfxcgfzxe.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl0c2VldmZmZG9ubmZ4Y2dmenhlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY5NTg1OTYsImV4cCI6MjA5MjUzNDU5Nn0.HZOQ1bo7BAzxXbdLyTD-y_xPWgZD17SWZIc9LwIFnhA';
+const ALLOWED_EMAIL = 'blake@phin.health';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let currentFeedbackId = null;
+let _currentDetailUid = null;
+
+// ===== AUTH =====
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pw = document.getElementById('login-pw').value;
+  const err = document.getElementById('login-error');
+
+  if (email !== ALLOWED_EMAIL) {
+    err.textContent = '접근 권한이 없습니다.'; return;
+  }
+  const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+  if (error) { err.textContent = '비밀번호가 틀렸습니다.'; return; }
+  initApp();
+}
+
+async function doLogout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+async function initApp() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session || session.user.email !== ALLOWED_EMAIL) return;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  loadFeedback();
+}
+
+window.addEventListener('load', async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && session.user.email === ALLOWED_EMAIL) initApp();
+});
+
+document.getElementById('login-pw').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+// ===== NAVIGATION =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  const loaders = { feedback: loadFeedback, contents: loadContents, exercise: loadExercise, diet: loadDiet, mealprod: loadMealProd, selfcheck: loadSelfCheck, users: loadUsers, sim: loadSim, config: loadConfig };
+  if (loaders[name]) loaders[name]();
+}
+
+// ===== TOAST =====
+function toast(msg, dur = 2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+// ===== MODAL =====
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+});
+
+// ===== HELPERS =====
+// 사용자가 쓴 글(제목·내용·닉네임 등)은 반드시 esc()를 거쳐 innerHTML 에 넣는다 (관리자 화면 XSS 방지)
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+function fmtDate(d) {
+  if (!d) return '-';
+  return new Date(d).toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function statusBadge(s) {
+  const m = { received: ['접수중','badge-gray'], reviewing: ['진행중','badge-warn'], done: ['완료','badge-green'] };
+  const [l, c] = m[s] || [esc(s), 'badge-gray'];
+  return `<span class="badge ${c}">${l}</span>`;
+}
+function statusNextBtn(id, current) {
+  if (current === 'received') return `<button class="btn btn-sm btn-accent2" onclick="quickStatus('${id}','reviewing')">진행중으로</button>`;
+  if (current === 'reviewing') return `<button class="btn btn-sm btn-accent" onclick="quickStatus('${id}','done')">완료</button>`;
+  return `<span class="text-muted" style="font-size:11px">완료됨</span>`;
+}
+async function quickStatus(id, status) {
+  let updatePayload = { status, updated_at: new Date().toISOString() };
+  if (status === 'done') {
+    const reply = window.prompt('완료 답변을 입력하세요 (앱 게시판에 표시됩니다):', '');
+    if (reply === null) return; // 취소
+    if (reply.trim()) updatePayload.admin_reply = reply.trim();
+  }
+  const { error } = await sb.from('feedback').update(updatePayload).eq('id', id);
+  if (error) { 
+    toast('저장 실패: ' + (error.message || error.code || JSON.stringify(error)), 4000); 
+    console.error('quickStatus error:', error);
+    return; 
+  }
+  toast(status === 'reviewing' ? '진행중으로 변경 ✓' : '완료 처리 ✓');
+  loadFeedback();
+}
+function catBadge(c) {
+  const m = { bug: ['🐛 버그','badge-red'], request: ['💡 기능요청','badge-purple'], other: ['💬 기타','badge-gray'] };
+  const [l, cls] = m[c] || [esc(c), 'badge-gray'];
+  return `<span class="badge ${cls}">${l}</span>`;
+}
+
+// ===== ① 피드백 =====
+async function loadFeedback() {
+  const cat = document.getElementById('fb-filter-cat').value;
+  const status = document.getElementById('fb-filter-status').value;
+  const pub = document.getElementById('fb-filter-public').value;
+
+  let q = sb.from('feedback').select('*').order('created_at', { ascending: false });
+  if (cat) q = q.eq('category', cat);
+  if (status) q = q.eq('status', status);
+  if (pub !== '') q = q.eq('is_public', pub === 'true');
+
+  const { data, error } = await q;
+  const tbody = document.getElementById('fb-tbody');
+  if (error || !data?.length) {
+    document.getElementById('fb-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">${error ? '오류 발생' : '피드백 없음'}</td></tr>`; return;
+  }
+  document.getElementById('fb-count-label').textContent = `전체 ${data.length}건`;
+  tbody.innerHTML = data.map((f, i) => `
+    <tr>
+      <td class="text-muted">${i + 1}</td>
+      <td>${catBadge(f.category)}</td>
+      <td class="text-clamp">${esc(f.title) || '-'}</td>
+      <td class="text-clamp text-muted">${esc(f.content) || '-'}</td>
+      <td>${f.is_nickname_public ? esc(f.nickname) : '<span class="text-muted">익명</span>'}</td>
+      <td><span class="badge ${f.is_public ? 'badge-green' : 'badge-gray'}">${f.is_public ? '공개' : '비공개'}</span></td>
+      <td>
+        <div class="flex-gap" style="align-items:center">
+          ${statusBadge(f.status)}
+          ${statusNextBtn(f.id, f.status)}
+        </div>
+      </td>
+      <td>${f.vote_count ?? 0}</td>
+      <td class="text-muted">${fmtDate(f.created_at)}</td>
+      <td><button class="btn btn-sm btn-ghost" onclick="openFeedbackDetail('${f.id}')">상세</button></td>
+    </tr>
+  `).join('');
+}
+
+async function openFeedbackDetail(id) {
+  const { data: f } = await sb.from('feedback').select('*').eq('id', id).single();
+  if (!f) return;
+  currentFeedbackId = id;
+  document.getElementById('fb-detail-content').innerHTML = `
+    <div style="background:var(--bg);border-radius:8px;padding:14px;margin-bottom:12px">
+      <div style="display:flex;gap:8px;margin-bottom:8px">${catBadge(f.category)}${statusBadge(f.status)}<span class="badge ${f.is_public?'badge-green':'badge-gray'}">${f.is_public?'공개':'비공개'}</span></div>
+      <div style="font-weight:600;margin-bottom:6px">${esc(f.title)||'(제목 없음)'}</div>
+      <div style="color:var(--muted);font-size:13px;line-height:1.6" class="prewrap">${esc(f.content)}</div>
+      <div style="margin-top:10px;font-size:12px;color:var(--muted)">
+        작성자: ${f.is_nickname_public?esc(f.nickname):'익명'} · 화면: ${esc(f.screen)||'-'} · 투표: ${f.vote_count??0} · ${fmtDate(f.created_at)}
+      </div>
+      ${f.admin_reply ? `<div style="margin-top:10px;padding:10px;background:rgba(0,200,150,.07);border-radius:6px;font-size:12px"><b style="color:var(--accent)">기존 답변:</b> ${esc(f.admin_reply)}</div>` : ''}
+    </div>
+  `;
+  document.getElementById('fb-reply-text').value = f.admin_reply || '';
+  document.getElementById('fb-status-select').value = f.status || 'received';
+  openModal('modal-feedback');
+}
+
+async function saveFeedback() {
+  if (!currentFeedbackId) return;
+  const reply = document.getElementById('fb-reply-text').value.trim();
+  const status = document.getElementById('fb-status-select').value;
+  const { error } = await sb.from('feedback').update({ admin_reply: reply || null, status, updated_at: new Date().toISOString() }).eq('id', currentFeedbackId);
+  if (error) { 
+    toast('저장 실패: ' + (error.message || error.code || JSON.stringify(error)), 4000);
+    console.error('saveFeedback error:', error);
+    return; 
+  }
+  toast('저장 완료 ✓');
+  closeModal('modal-feedback');
+  loadFeedback();
+}
+
+// ===== ② 격언·팁·사자성어 =====
+async function loadContents() {
+  const type = document.getElementById('dc-filter-type').value;
+  let q = sb.from('daily_contents').select('*').order('created_at', { ascending: false }).limit(100);
+  if (type) q = q.eq('type', type);
+  const { data, error } = await q;
+  const tbody = document.getElementById('dc-tbody');
+  if (error || !data?.length) {
+    document.getElementById('dc-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">${error ? '오류 발생' : '항목 없음'}</td></tr>`; return;
+  }
+  document.getElementById('dc-count-label').textContent = `전체 ${data.length}건`;
+  const typeLabel = { quote:'📜 격언', idiom:'🈲 사자성어', health:'💊 건강팁', exercise:'🏋️ 운동법' };
+  tbody.innerHTML = data.map((d, i) => `
+    <tr>
+      <td class="text-muted">${i + 1}</td>
+      <td><span class="badge badge-purple">${typeLabel[d.type]||d.type||'-'}</span></td>
+      <td class="text-muted">${d.category||'-'}</td>
+      <td class="text-clamp">${d.main||'-'}</td>
+      <td class="text-clamp text-muted">${d.sub||'-'}</td>
+      <td class="text-clamp text-muted">${d.body||'-'}</td>
+      <td class="text-muted">${d.source||'-'}</td>
+      <td><span class="badge ${d.main_en?'badge-green':'badge-gray'}">${d.main_en?'있음':'-'}</span></td>
+      <td class="text-muted">${fmtDate(d.created_at)}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-ghost" onclick="editContents(${d.id})">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteContents(${d.id})">삭제</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openContentsModal(defaultType = 'quote', d = null) {
+  document.getElementById('contents-modal-title').textContent = d ? '콘텐츠 수정' : '콘텐츠 추가';
+  document.getElementById('contents-edit-id').value = d?.id || '';
+  document.getElementById('dc-type').value = d?.type || defaultType;
+  document.getElementById('dc-category').value = d?.category || '';
+  document.getElementById('dc-main').value = d?.main || '';
+  document.getElementById('dc-sub').value = d?.sub || '';
+  document.getElementById('dc-body').value = d?.body || '';
+  document.getElementById('dc-source').value = d?.source || '';
+  document.getElementById('dc-main-en').value = d?.main_en || '';
+  document.getElementById('dc-sub-en').value = d?.sub_en || '';
+  document.getElementById('dc-body-en').value = d?.body_en || '';
+  document.getElementById('dc-source-en').value = d?.source_en || '';
+  openModal('modal-contents');
+}
+
+// ===== ③ 운동법 =====
+async function loadExercise() {
+  const cat = document.getElementById('ex-filter-cat').value;
+  let q = sb.from('exercises').select('*').order('type').order('id');
+  if (cat) q = q.eq('type', cat);
+  const { data, error } = await q;
+  const tbody = document.getElementById('ex-tbody');
+  if (error || !data?.length) {
+    document.getElementById('ex-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="8" class="empty">${error ? '오류 발생' : '등록된 운동법 없음'}</td></tr>`; return;
+  }
+  document.getElementById('ex-count-label').textContent = `전체 ${data.length}건`;
+  const catLabel = { cardio:'유산소', strength:'근력', flex:'유연성·사색' };
+  tbody.innerHTML = data.map((d, i) => `
+    <tr>
+      <td class="text-muted">${i + 1}</td>
+      <td><span class="badge badge-purple">${catLabel[d.type]||d.type||'-'}</span></td>
+      <td class="text-clamp">${d.official_name||'-'}</td>
+      <td class="text-clamp text-muted">${d.kind_name||'-'}</td>
+      <td class="text-clamp text-muted">${d.guide1||'-'}</td>
+      <td><span class="badge ${d.official_name_en?'badge-green':'badge-gray'}">${d.official_name_en?'있음':'-'}</span></td>
+      <td class="text-muted">${fmtDate(d.created_at)}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-ghost" onclick="editExercise(${d.id})">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteExercise(${d.id})">삭제</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function editContents(id) {
+  const { data } = await sb.from('daily_contents').select('*').eq('id', id).single();
+  if (data) openContentsModal(data.type || 'quote', data);
+}
+
+async function saveContents() {
+  const id = document.getElementById('contents-edit-id').value;
+  const payload = {
+    type: document.getElementById('dc-type').value,
+    category: document.getElementById('dc-category').value || null,
+    main: document.getElementById('dc-main').value.trim(),
+    sub: document.getElementById('dc-sub').value.trim() || null,
+    body: document.getElementById('dc-body').value.trim() || null,
+    source: document.getElementById('dc-source').value.trim() || null,
+    main_en: document.getElementById('dc-main-en').value.trim() || null,
+    sub_en: document.getElementById('dc-sub-en').value.trim() || null,
+    body_en: document.getElementById('dc-body-en').value.trim() || null,
+    source_en: document.getElementById('dc-source-en').value.trim() || null,
+  };
+  if (!payload.main) { toast('제목을 입력하세요'); return; }
+  const { error } = id
+    ? await sb.from('daily_contents').update(payload).eq('id', id)
+    : await sb.from('daily_contents').insert(payload);
+  if (error) { toast('저장 실패: ' + error.message); return; }
+  toast('저장 완료 ✓'); closeModal('modal-contents');
+  if (payload.type === 'exercise') loadExercise(); else loadContents();
+}
+
+async function deleteContents(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  const { data: item } = await sb.from('daily_contents').select('type').eq('id', id).single();
+  const { error } = await sb.from('daily_contents').delete().eq('id', id);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료');
+  if (item?.type === 'exercise') loadExercise(); else loadContents();
+}
+
+async function editExercise(id) {
+  const { data } = await sb.from('exercises').select('*').eq('id', id).single();
+  if (data) openExerciseModal(data);
+}
+
+async function deleteExercise(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  const { error } = await sb.from('exercises').delete().eq('id', id);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료'); loadExercise();
+}
+
+function openExerciseModal(d = null) {
+  document.getElementById('ex-modal-title').textContent = d ? '운동법 수정' : '운동법 추가';
+  document.getElementById('ex-edit-id').value = d?.id || '';
+  document.getElementById('ex-type').value = d?.type || 'strength';
+  document.getElementById('ex-part').value = d?.part || '';
+  document.getElementById('ex-official').value = d?.official_name || '';
+  document.getElementById('ex-kind').value = d?.kind_name || '';
+  document.getElementById('ex-guide1').value = d?.guide1 || '';
+  document.getElementById('ex-guide2').value = d?.guide2 || '';
+  document.getElementById('ex-locations').value = Array.isArray(d?.locations) ? d.locations.join(', ') : '';
+  document.getElementById('ex-equipment').value = Array.isArray(d?.equipment) ? d.equipment.join(', ') : '';
+  document.getElementById('ex-official-en').value = d?.official_name_en || '';
+  document.getElementById('ex-kind-en').value = d?.kind_name_en || '';
+  document.getElementById('ex-guide1-en').value = d?.guide1_en || '';
+  document.getElementById('ex-guide2-en').value = d?.guide2_en || '';
+  openModal('modal-exercise');
+}
+
+async function saveExercise() {
+  const id = document.getElementById('ex-edit-id').value;
+  const locRaw = document.getElementById('ex-locations').value;
+  const eqRaw = document.getElementById('ex-equipment').value;
+  const payload = {
+    type: document.getElementById('ex-type').value,
+    part: document.getElementById('ex-part').value.trim() || null,
+    official_name: document.getElementById('ex-official').value.trim(),
+    kind_name: document.getElementById('ex-kind').value.trim(),
+    guide1: document.getElementById('ex-guide1').value.trim(),
+    guide2: document.getElementById('ex-guide2').value.trim() || null,
+    locations: locRaw ? locRaw.split(',').map(s => s.trim()).filter(Boolean) : [],
+    equipment: eqRaw ? eqRaw.split(',').map(s => s.trim()).filter(Boolean) : [],
+    official_name_en: document.getElementById('ex-official-en').value.trim() || null,
+    kind_name_en: document.getElementById('ex-kind-en').value.trim() || null,
+    guide1_en: document.getElementById('ex-guide1-en').value.trim() || null,
+    guide2_en: document.getElementById('ex-guide2-en').value.trim() || null,
+  };
+  if (!payload.official_name) { toast('운동명을 입력하세요'); return; }
+  const { error } = id
+    ? await sb.from('exercises').update(payload).eq('id', id)
+    : await sb.from('exercises').insert(payload);
+  if (error) { toast('저장 실패: ' + error.message); return; }
+  toast('저장 완료 ✓'); closeModal('modal-exercise'); loadExercise();
+}
+
+// ===== ④ 식단·조리법 =====
+async function loadDiet() {
+  const budget = document.getElementById('diet-filter-budget').value;
+  let q = sb.from('diet_recommendations').select('*').order('id', { ascending: false }).limit(100);
+  if (budget) q = q.eq('budget', budget);
+  const { data, error } = await q;
+  const tbody = document.getElementById('diet-tbody');
+  if (error || !data?.length) {
+    document.getElementById('diet-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="8" class="empty">${error ? '오류 발생' : '항목 없음'}</td></tr>`; return;
+  }
+  document.getElementById('diet-count-label').textContent = `전체 ${data.length}건`;
+  const budgetLabel = { '실속형': '실속형', '표준형': '표준형', '프리미엄': '프리미엄' };
+  tbody.innerHTML = data.map((d, i) => `
+    <tr>
+      <td class="text-muted">${i + 1}</td>
+      <td>${d.menu_name||'-'}</td>
+      <td class="text-muted">${d.situation||'-'}</td>
+      <td><span class="badge badge-gray">${budgetLabel[d.budget]||d.budget||'-'}</span></td>
+      <td>${d.kcal ? d.kcal + ' kcal' : '-'}</td>
+      <td class="text-muted">${d.nutrition_focus||'-'}</td>
+      <td class="text-muted">${Array.isArray(d.allergen_tags) ? d.allergen_tags.join(', ') : (d.allergen_tags||'-')}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-ghost" onclick="editDiet('${d.id}')">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteDiet('${d.id}')">삭제</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openDietModal(d = null) {
+  document.getElementById('diet-modal-title').textContent = d ? '식단 수정' : '식단·조리법 추가';
+  document.getElementById('diet-edit-id').value = d?.id || '';
+  document.getElementById('diet-menu').value = d?.menu_name || '';
+  document.getElementById('diet-situation').value = d?.situation || '';
+  document.getElementById('diet-budget').value = d?.budget || '표준형';
+  document.getElementById('diet-kcal').value = d?.kcal || '';
+  document.getElementById('diet-nutrition').value = d?.nutrition_focus || '';
+  document.getElementById('diet-ingredients').value = d?.ingredients || '';
+  document.getElementById('diet-allergen').value = Array.isArray(d?.allergen_tags) ? d.allergen_tags.join(', ') : (d?.allergen_tags || '');
+  openModal('modal-diet');
+}
+
+async function editDiet(id) {
+  const { data } = await sb.from('diet_recommendations').select('*').eq('id', id).single();
+  if (data) openDietModal(data);
+}
+
+async function saveDiet() {
+  const id = document.getElementById('diet-edit-id').value;
+  const allergenRaw = document.getElementById('diet-allergen').value;
+  const allergenArr = allergenRaw ? allergenRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+  const payload = {
+    menu_name: document.getElementById('diet-menu').value.trim(),
+    situation: document.getElementById('diet-situation').value.trim() || null,
+    budget: document.getElementById('diet-budget').value,
+    kcal: parseInt(document.getElementById('diet-kcal').value) || null,
+    nutrition_focus: document.getElementById('diet-nutrition').value.trim() || null,
+    ingredients: document.getElementById('diet-ingredients').value.trim() || null,
+    allergen_tags: allergenArr.length ? allergenArr : null,
+  };
+  if (!payload.menu_name) { toast('메뉴명을 입력하세요'); return; }
+  const { error } = id
+    ? await sb.from('diet_recommendations').update(payload).eq('id', id)
+    : await sb.from('diet_recommendations').insert(payload);
+  if (error) { toast('저장 실패: ' + error.message); return; }
+  toast('저장 완료 ✓'); closeModal('modal-diet'); loadDiet();
+}
+
+async function deleteDiet(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  const { error } = await sb.from('diet_recommendations').delete().eq('id', id);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료'); loadDiet();
+}
+
+// ===== 식단 반제품 (쿠팡) =====
+const MP_MEAL_KO = { breakfast: '아침', lunch: '점심', dinner: '저녁', snack: '간식' };
+
+// 쿠팡 주소 → { product_id, item_id, url(추적 파라미터 제거) }. 못 읽으면 null
+function mpCleanUrl(raw) {
+  try {
+    const u = new URL(raw.trim());
+    const m = u.pathname.match(/\/vp\/products\/(\d+)/);
+    if (!/(^|\.)coupang\.com$/.test(u.hostname) || !m) return null;
+    const item = u.searchParams.get('itemId');
+    return {
+      product_id: Number(m[1]),
+      item_id: item ? Number(item) : null,
+      url: `https://www.coupang.com/vp/products/${m[1]}` + (item ? `?itemId=${item}` : ''),
+    };
+  } catch { return null; }
+}
+
+function mpParseUrl() {
+  const p = mpCleanUrl(document.getElementById('mp-url').value);
+  document.getElementById('mp-url-info').textContent = p
+    ? `상품번호 ${p.product_id}` + (p.item_id ? ` · 옵션 ${p.item_id}` : '')
+    : (document.getElementById('mp-url').value ? '쿠팡 상품 주소가 아닙니다' : '');
+}
+
+const MP_ROLE_KO = { meal: '한 끼', rescue: '배고플 때', protein: '단백질', base: '밥·면 대체' };
+// 맛별 영양정보 칸 — 순서는 제품 영양정보 표와 같다
+const MP_VF = [
+  ['name', '맛 이름', 'text'], ['count_in_pack', '개수', 'int'], ['weight_g', '중량 g', 'int'], ['kcal', '열량 kcal', 'int'],
+  ['sodium_mg', '나트륨 mg', 'int'], ['carb_g', '탄수화물 g', 'num'], ['sugar_g', '당류 g', 'num'], ['fat_g', '지방 g', 'num'],
+  ['trans_fat_g', '트랜스지방 g', 'num'], ['sat_fat_g', '포화지방 g', 'num'], ['cholesterol_mg', '콜레스테롤 mg', 'int'],
+  ['protein_g', '단백질 g', 'num'], ['fiber_g', '식이섬유 g', 'num'],
+];
+
+function mpAddVariant(v = {}, focus = false) {
+  const box = document.createElement('div');
+  box.className = 'mp-var';
+  box.dataset.id = v.id || '';
+  box.style.cssText = 'border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px';
+  box.innerHTML = `<div class="mp-var-no" style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:6px"></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${MP_VF.map(([k, label, t]) => `
+      <label style="font-size:11px;color:var(--muted)${k === 'name' ? ';grid-column:span 2' : ''}">${label}
+        <input class="mp-vf" data-k="${k}" type="${t === 'text' ? 'text' : 'number'}"${t === 'num' ? ' step="0.1"' : ''}
+          value="${v[k] ?? (k === 'count_in_pack' ? 1 : '')}" oninput="mpPackSum()" style="width:100%">
+      </label>`).join('')}</div>
+    <div style="text-align:right;margin-top:6px"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.mp-var').remove();mpPackSum()">이 맛 빼기</button></div>`;
+  document.getElementById('mp-variants').appendChild(box);
+  mpPackSum();
+  if (focus) { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.querySelector('[data-k="name"]').focus(); }
+}
+
+function mpReadVariants() {
+  return [...document.querySelectorAll('#mp-variants .mp-var')].map((box, i) => {
+    const row = { sort: i + 1 };
+    box.querySelectorAll('.mp-vf').forEach(inp => {
+      const t = MP_VF.find(f => f[0] === inp.dataset.k)[2], val = inp.value.trim();
+      row[inp.dataset.k] = t === 'text' ? (val || '기본') : (val === '' ? null : (t === 'int' ? Math.round(Number(val)) : Number(val)));
+    });
+    row.count_in_pack = Math.max(1, row.count_in_pack || 1);
+    return { id: box.dataset.id ? Number(box.dataset.id) : null, row };
+  });
+}
+
+function mpPackSum() {
+  document.getElementById('mp-pack-sum').textContent = mpReadVariants().reduce((s, v) => s + v.row.count_in_pack, 0);
+  const nos = document.querySelectorAll('#mp-variants .mp-var-no');
+  nos.forEach((el, i) => { el.textContent = `맛 ${i + 1} / ${nos.length}`; });
+}
+
+async function loadMealProd() {
+  const cat = document.getElementById('mp-filter-cat').value;
+  let q = sb.from('meal_products').select('*, meal_product_variants(*)').order('role').order('id').limit(500);
+  if (cat) q = q.eq('category', cat);
+  const { data, error } = await q;
+  const tbody = document.getElementById('mp-tbody');
+  if (error || !data?.length) {
+    document.getElementById('mp-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">${error ? '오류: ' + error.message : '항목 없음'}</td></tr>`; return;
+  }
+  document.getElementById('mp-count-label').textContent = `전체 ${data.length}건`;
+  tbody.innerHTML = data.map((d, i) => {
+    const vs = (d.meal_product_variants || []).sort((a, b) => a.sort - b.sort);
+    const ks = vs.map(v => v.kcal).filter(k => k != null);
+    const kcal = !ks.length ? '<span class="badge badge-gray">입력 필요</span>'
+      : Math.min(...ks) === Math.max(...ks) ? `${ks[0]} kcal` : `${Math.min(...ks)}~${Math.max(...ks)} kcal`;
+    return `
+    <tr${d.active ? '' : ' style="opacity:.45"'}>
+      <td class="text-muted">${i + 1}</td>
+      <td><a href="${d.url}" target="_blank" rel="noopener">${simEsc(d.name)}</a>${d.brand ? `<br><small class="text-muted">${simEsc(d.brand)}</small>` : ''}</td>
+      <td>${MP_ROLE_KO[d.role] || d.role}</td>
+      <td><span class="badge badge-gray">${d.category}</span></td>
+      <td class="text-muted">${ks.length}/${vs.length} · ${vs.map(v => simEsc(v.name) + (v.count_in_pack > 1 ? '×' + v.count_in_pack : '')).join(', ')}</td>
+      <td>${kcal}</td>
+      <td>${d.price_each != null ? d.price_each.toLocaleString() + '원' : '-'}${d.pack_count > 1 && d.price_won != null ? `<br><small class="text-muted">${d.pack_count}개 ${d.price_won.toLocaleString()}원</small>` : ''}</td>
+      <td>${d.partner_url ? '✓' : '<span class="text-muted">없음</span>'}</td>
+      <td class="text-muted">${d.checked_at || '-'}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-ghost" onclick="editMealProd(${d.id})">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteMealProd(${d.id})">삭제</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openMealProdModal(d = null) {
+  const v = (id, val) => { document.getElementById(id).value = val ?? ''; };
+  document.getElementById('mp-modal-title').textContent = d ? '식단 반제품 수정' : '식단 반제품 추가';
+  v('mp-edit-id', d?.id); v('mp-url', d?.url); v('mp-partner', d?.partner_url);
+  v('mp-name', d?.name); v('mp-brand', d?.brand); v('mp-cat', d?.category || '도시락');
+  v('mp-role', d?.role || 'meal'); v('mp-price', d?.price_won);
+  document.getElementById('mp-variants').innerHTML = '';
+  const vs = (d?.meal_product_variants || []).sort((a, b) => a.sort - b.sort);
+  (vs.length ? vs : [{}]).forEach(x => mpAddVariant(x));
+  v('mp-tags', (d?.tags || []).join(', ')); v('mp-image', d?.image); v('mp-memo', d?.memo);
+  const meals = d?.meals || ['lunch', 'dinner'];
+  document.querySelectorAll('.mp-meal').forEach(c => { c.checked = meals.includes(c.value); });
+  document.getElementById('mp-active').checked = d ? d.active : true;
+  mpParseUrl();
+  openModal('modal-mealprod');
+}
+
+async function editMealProd(id) {
+  const { data } = await sb.from('meal_products').select('*, meal_product_variants(*)').eq('id', id).single();
+  if (data) openMealProdModal(data);
+}
+
+async function saveMealProd() {
+  const id = document.getElementById('mp-edit-id').value;
+  const g = id => document.getElementById(id).value.trim();
+  const num = id => g(id) === '' ? null : Number(g(id));
+  const parsed = mpCleanUrl(g('mp-url'));
+  if (!parsed) { toast('쿠팡 상품 주소를 확인하세요'); return; }
+  if (!g('mp-name')) { toast('상품명을 입력하세요'); return; }
+  const variants = mpReadVariants();
+  if (!variants.length) { toast('맛을 하나 이상 넣으세요'); return; }
+  const partner = g('mp-partner');
+  if (partner && !/^https:\/\/link\.coupang\.com\//.test(partner)) { toast('파트너스 링크는 https://link.coupang.com/ 으로 시작해야 합니다'); return; }
+  const meals = [...document.querySelectorAll('.mp-meal:checked')].map(c => c.value);
+  const payload = {
+    ...parsed,
+    partner_url: partner || null,
+    name: g('mp-name'), brand: g('mp-brand') || null, category: g('mp-cat'),
+    meals: meals.length ? meals : ['lunch', 'dinner'],
+    role: g('mp-role'),
+    price_won: num('mp-price'), pack_count: variants.reduce((s, v) => s + v.row.count_in_pack, 0),
+    tags: g('mp-tags') ? g('mp-tags').split(',').map(s => s.trim()).filter(Boolean) : [],
+    image: g('mp-image') || null, memo: g('mp-memo') || null,
+    active: document.getElementById('mp-active').checked,
+    checked_at: new Date().toISOString().slice(0, 10),
+    updated_at: new Date().toISOString(),
+  };
+  const { data: saved, error } = id
+    ? await sb.from('meal_products').update(payload).eq('id', id).select('id').single()
+    : await sb.from('meal_products').insert(payload).select('id').single();
+  if (error) {
+    toast(error.code === '23505' ? '이미 등록된 상품(같은 옵션)입니다' : '저장 실패: ' + error.message, 3500); return;
+  }
+  // 맛 줄 맞추기: 화면에서 뺀 맛은 지우고, 있던 맛은 고치고, 새 맛은 넣는다
+  const pid = saved.id, now = new Date().toISOString();
+  const keep = variants.filter(v => v.id).map(v => v.id);
+  let del = sb.from('meal_product_variants').delete().eq('product_id', pid);
+  if (keep.length) del = del.not('id', 'in', `(${keep.join(',')})`);
+  const delRes = await del; // 먼저 지운다(새로 넣은 맛까지 지우지 않게)
+  if (delRes.error) { toast('맛 저장 실패: ' + delRes.error.message, 3500); return; }
+  const results = await Promise.all([
+    ...variants.filter(v => v.id).map(v => sb.from('meal_product_variants').update({ ...v.row, updated_at: now }).eq('id', v.id)),
+    ...(variants.some(v => !v.id) ? [sb.from('meal_product_variants').insert(variants.filter(v => !v.id).map(v => ({ ...v.row, product_id: pid })))] : []),
+  ]);
+  const vErr = results.find(r => r.error)?.error;
+  if (vErr) { toast('맛 저장 실패: ' + vErr.message, 3500); return; }
+  const noKcal = payload.active && !variants.some(v => v.row.kcal != null);
+  toast(noKcal ? '저장 ✓ — kcal을 넣은 맛이 없어 앱에는 아직 안 보입니다' : '저장 완료 ✓', noKcal ? 3500 : 2200);
+  closeModal('modal-mealprod'); loadMealProd();
+}
+
+async function deleteMealProd(id) {
+  if (!confirm('삭제하시겠습니까? (앱에서만 숨기려면 수정 → "앱에 보이기" 해제)')) return;
+  const { error } = await sb.from('meal_products').delete().eq('id', id);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료'); loadMealProd();
+}
+
+// ===== ④ 자가진단 =====
+const MARKER_KO = {
+  scalp:'두피·모발', brain:'뇌·정신', eye:'눈', ear:'귀', teeth:'치아·구강',
+  thyroid:'갑상선', lung:'폐·호흡기', heart:'심장', breast:'유방',
+  liver:'간·담', stomach:'위', pancreas:'췌장·대사', kidney:'신장·비뇨',
+  colon:'대장·장', genital:'생식기', spine:'척추', joint:'관절·뼈'
+};
+const MARKER_ICON = {
+  scalp:'💇', brain:'🧠', eye:'👁️', ear:'👂', teeth:'🦷',
+  thyroid:'🫀', lung:'🫁', heart:'❤️', breast:'🩺',
+  liver:'🫀', stomach:'🫃', pancreas:'🩺', kidney:'🫘',
+  colon:'🩺', genital:'🩺', spine:'🦴', joint:'🦵'
+};
+
+async function loadSelfCheck() {
+  const marker = document.getElementById('sc-filter-marker').value;
+  const sex = document.getElementById('sc-filter-sex').value;
+  let q = sb.from('self_check_items').select('*').order('sort_order').limit(200);
+  if (marker) q = q.eq('marker', marker);
+  if (sex) q = q.eq('sex', sex);
+  const { data, error } = await q;
+  const tbody = document.getElementById('sc-tbody');
+  if (error || !data?.length) {
+    document.getElementById('sc-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="9" class="empty">${error ? '오류 발생' : '항목 없음'}</td></tr>`; return;
+  }
+  document.getElementById('sc-count-label').textContent = `전체 ${data.length}건`;
+  const sexLabel = { any: '공통', male: '남성', female: '여성' };
+  tbody.innerHTML = data.map((d, i) => `
+    <tr>
+      <td class="text-muted">${i + 1}</td>
+      <td><span class="badge badge-purple">${d.marker||'-'}</span></td>
+      <td>${MARKER_KO[d.marker]||d.marker||'-'}</td>
+      <td><span class="badge badge-gray">${sexLabel[d.sex]||d.sex||'-'}</span></td>
+      <td class="text-muted">${d.age_min??'-'}~${d.age_max??'-'}세</td>
+      <td class="text-clamp">${d.question||'-'}</td>
+      <td><span class="badge ${d.affects_color?'badge-green':'badge-warn'}">${d.affects_color?'색반영':'전문가의뢰'}</span></td>
+      <td class="text-muted">${d.sort_order??'-'}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-accent2" onclick="previewMarker('${d.marker}')">미리보기</button>
+          <button class="btn btn-sm btn-ghost" onclick="editSelfCheck(${d.id})">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSelfCheck(${d.id})">삭제</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function previewMarker(marker) {
+  const { data, error } = await sb.from('self_check_items').select('*').eq('marker', marker).order('sort_order');
+  if (error || !data?.length) { toast('문항 없음'); return; }
+  const koName = MARKER_KO[marker] || marker;
+  const icon = MARKER_ICON[marker] || '🩺';
+  const itemsHtml = data.map(d => `
+    <div class="sc-item-card">
+      <div class="q-text">${d.question||''}</div>
+      ${d.guide ? `<div class="q-guide">${d.guide}</div>` : ''}
+      <div class="sc-btn-row">
+        <button>없음</button>
+        <button>조금</button>
+        <button>많이</button>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('sc-preview-content').innerHTML = `
+    <div class="preview-header">
+      <div class="organ-icon">${icon}</div>
+      <h2>${koName}</h2>
+      <span class="badge-check">자가 체크</span>
+    </div>
+    ${itemsHtml}
+    <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-top:4px">
+      ※ 이 화면은 개발자 미리보기입니다. 실제 앱과 동일한 문항 구성을 확인하세요.
+    </div>
+  `;
+  openModal('modal-sc-preview');
+}
+
+function openSelfCheckModal(d = null) {
+  document.getElementById('sc-modal-title').textContent = d ? '자가진단 수정' : '자가진단 문항 추가';
+  document.getElementById('sc-edit-id').value = d?.id || '';
+  document.getElementById('sc-marker').value = d?.marker || 'scalp';
+  document.getElementById('sc-sex').value = d?.sex || 'any';
+  document.getElementById('sc-age-min').value = d?.age_min || '';
+  document.getElementById('sc-age-max').value = d?.age_max || '';
+  document.getElementById('sc-question').value = d?.question || '';
+  document.getElementById('sc-guide').value = d?.guide || '';
+  document.getElementById('sc-color').value = d?.affects_color !== false ? 'true' : 'false';
+  document.getElementById('sc-order').value = d?.sort_order || '';
+  openModal('modal-selfcheck');
+}
+
+async function editSelfCheck(id) {
+  const { data } = await sb.from('self_check_items').select('*').eq('id', id).single();
+  if (data) openSelfCheckModal(data);
+}
+
+async function saveSelfCheck() {
+  const id = document.getElementById('sc-edit-id').value;
+  const payload = {
+    marker: document.getElementById('sc-marker').value,
+    sex: document.getElementById('sc-sex').value,
+    age_min: parseInt(document.getElementById('sc-age-min').value) || null,
+    age_max: parseInt(document.getElementById('sc-age-max').value) || null,
+    question: document.getElementById('sc-question').value.trim(),
+    guide: document.getElementById('sc-guide').value.trim() || null,
+    affects_color: document.getElementById('sc-color').value === 'true',
+    sort_order: parseInt(document.getElementById('sc-order').value) || null,
+  };
+  if (!payload.question) { toast('문항을 입력하세요'); return; }
+  const { error } = id
+    ? await sb.from('self_check_items').update(payload).eq('id', id)
+    : await sb.from('self_check_items').insert(payload);
+  if (error) { toast('저장 실패: ' + error.message); return; }
+  toast('저장 완료 ✓'); closeModal('modal-selfcheck'); loadSelfCheck();
+}
+
+async function deleteSelfCheck(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  const { error } = await sb.from('self_check_items').delete().eq('id', id);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료'); loadSelfCheck();
+}
+
+// ===== ⑤ 사용자 현황 =====
+async function loadUsers() {
+  const cols = [
+    'id','nickname','email','gender','birth_year','age','body_age',
+    'phin_score','displayed_score','percentile','bmi','waist_cm',
+    'smoking_status','cigarettes_per_day','smoking_years','quit_months',
+    'drinking_status','weekly_alcohol_grams','drinking_quit_months',
+    'sleep_hours','stress_level',
+    'exercise_days','exercise_minutes','cardio_level',
+    'eating_type','binge_pattern',
+    'systolic_bp','diastolic_bp','fasting_glucose',
+    'total_cholesterol','ldl','hdl','triglycerides',
+    'alt','ast','ggt','ocr_count','has_ocr',
+    'created_at'
+  ].join(',');
+
+  // 시뮬레이션 계정(sim%@phin.health) 제외. email NULL 행도 포함되도록 or() 사용
+  const notSim = q => q.or('email.is.null,email.not.like.sim%@phin.health');
+  const { data: profiles, error } = await notSim(sb.from('user_profiles')
+    .select(cols).order('created_at', { ascending: false }).limit(20));
+  const { count } = await notSim(sb.from('user_profiles').select('id', { count: 'exact', head: true }));
+
+  document.getElementById('stat-total').textContent = count ?? '-';
+
+  if (profiles?.length) {
+    const scored = profiles.filter(p => p.phin_score != null);
+    const avgScore = scored.length ? Math.round(scored.reduce((a, p) => a + (p.phin_score || 0), 0) / scored.length) : '-';
+    const avgAge = Math.round(profiles.reduce((a, p) => a + (p.body_age || p.age || 0), 0) / profiles.length);
+    document.getElementById('stat-avg').textContent = avgScore;
+    document.getElementById('stat-age').textContent = avgAge ? avgAge + '세' : '-';
+  }
+
+  // 티어 분포
+  const tiers = [
+    { name: 'THE PHiN', min: 100, max: 100, cls: 'badge-green' },
+    { name: 'BLACK PHiN', min: 95, max: 99, cls: 'badge-gray' },
+    { name: 'GREEN PHiN', min: 80, max: 94, cls: 'badge-green' },
+    { name: 'BLUE PHiN', min: 65, max: 79, cls: 'badge-purple' },
+    { name: 'YELLOW PHiN', min: 50, max: 64, cls: 'badge-warn' },
+    { name: 'RED PHiN', min: 35, max: 49, cls: 'badge-red' },
+    { name: 'GRAY PHiN', min: 0, max: 34, cls: 'badge-gray' },
+  ];
+  const tierRows = await Promise.all(tiers.map(async t => {
+    const { count: c } = await notSim(sb.from('user_profiles').select('id', { count: 'exact', head: true })
+      .gte('phin_score', t.min).lte('phin_score', t.max));
+    const pct = count ? Math.round((c || 0) / count * 100) : 0;
+    return `<tr><td><span class="badge ${t.cls}">${t.name}</span></td><td class="text-muted">${t.min}~${t.max}점</td><td>${c ?? 0}명</td><td>${pct}%</td></tr>`;
+  }));
+  document.getElementById('tier-tbody').innerHTML = tierRows.join('');
+  document.getElementById('stat-phin').textContent = (tierRows[0].match(/\d+명/) || ['-'])[0];
+
+  const gL = { male:'남', female:'여' };
+  const smL = { never:'비흡연', current:'흡연중', quit:'금연', past:'과거흡연' };
+  const drL = { none:'금주', light:'가볍게', moderate:'보통', heavy:'많이' };
+
+  function tierBadge(score) {
+    if (score == null) return '<span class="badge badge-gray">미산출</span>';
+    if (score >= 100) return `<span class="badge badge-green">THE PHiN</span>`;
+    if (score >= 95) return `<span class="badge badge-gray">BLACK</span>`;
+    if (score >= 80) return `<span class="badge badge-green">GREEN</span>`;
+    if (score >= 65) return `<span class="badge badge-purple">BLUE</span>`;
+    if (score >= 50) return `<span class="badge badge-warn">YELLOW</span>`;
+    if (score >= 35) return `<span class="badge badge-red">RED</span>`;
+    return `<span class="badge badge-gray">GRAY</span>`;
+  }
+  function v(val, unit='') { return val != null ? val + unit : '<span class="text-muted">-</span>'; }
+  function scoreCell(s) {
+    if (s == null) return '<span class="text-muted">-</span>';
+    const cls = s >= 80 ? 'badge-green' : s >= 65 ? 'badge-purple' : s >= 50 ? 'badge-warn' : 'badge-red';
+    return `<span class="badge ${cls}">${s}</span>`;
+  }
+
+  document.getElementById('users-tbody').innerHTML = (profiles || []).map((p, i) => {
+    const age = p.age || (p.birth_year ? new Date().getFullYear() - p.birth_year : null);
+    return `<tr style="cursor:pointer" onclick="showUserDetail('${p.id}')">
+      <td class="text-muted">${i+1}</td>
+      <td>${esc(p.nickname)||'익명'}</td>
+      <td class="text-muted" style="font-size:12px">${esc(p.email)||'-'}</td>
+      <td>${gL[p.gender]||'-'}</td>
+      <td>${v(age,'세')}</td>
+      <td>${v(p.body_age,'세')}</td>
+      <td>${scoreCell(p.phin_score)}</td>
+      <td>${scoreCell(p.displayed_score)}</td>
+      <td>${tierBadge(p.phin_score)}</td>
+      <td>${p.bmi ? Number(p.bmi).toFixed(1) : '<span class="text-muted">-</span>'}</td>
+      <td>${v(p.waist_cm,'cm')}</td>
+      <td>${smL[p.smoking_status]||v(p.smoking_status)}</td>
+      <td>${v(p.cigarettes_per_day,'개')}</td>
+      <td>${v(p.smoking_years,'년')}</td>
+      <td>${v(p.quit_months,'개월')}</td>
+      <td>${drL[p.drinking_status]||v(p.drinking_status)}</td>
+      <td>${v(p.weekly_alcohol_grams,'g')}</td>
+      <td>${v(p.drinking_quit_months,'개월')}</td>
+      <td>${v(p.sleep_hours,'h')}</td>
+      <td>${v(p.stress_level)}</td>
+      <td>${v(p.exercise_days,'일')}</td>
+      <td>${v(p.exercise_minutes,'분')}</td>
+      <td>${v(p.cardio_level)}</td>
+      <td>${v(p.eating_type)}</td>
+      <td>${v(p.binge_pattern)}</td>
+      <td>${p.systolic_bp&&p.diastolic_bp ? p.systolic_bp+'/'+p.diastolic_bp : '<span class="text-muted">-</span>'}</td>
+      <td>${v(p.fasting_glucose)}</td>
+      <td>${v(p.total_cholesterol)}</td>
+      <td>${v(p.ldl)}</td>
+      <td>${v(p.hdl)}</td>
+      <td>${v(p.triglycerides)}</td>
+      <td>${v(p.alt)}</td>
+      <td>${v(p.ast)}</td>
+      <td>${v(p.ggt)}</td>
+      <td>${v(p.ocr_count)}</td>
+      <td class="text-muted" style="white-space:nowrap">${fmtDate(p.created_at)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="36" class="empty">데이터 없음</td></tr>';
+}
+
+async function showUserDetail(uid) {
+  _currentDetailUid = uid;
+  const { data: p } = await sb.from('user_profiles').select('*').eq('id', uid).single();
+  if (!p) return;
+  const gL = { male:'남성', female:'여성' };
+  const smL = { never:'비흡연', current:'흡연중', quit:'금연', past:'과거흡연' };
+  const drL = { none:'금주', light:'가볍게', moderate:'보통', heavy:'많이' };
+
+  // ── 색상 판정 함수 (점수엔진 v8 위험단위 기준) ──
+  // 반환: 인라인 style 문자열
+  function clr(val, thresholds) {
+    // thresholds: [{max, color}] — 낮을수록 좋은 경우
+    // color: 'green'|'yellow'|'orange'|'red'
+    if (val == null) return 'color:var(--muted)';
+    const map = { green:'#00c896', yellow:'#f5a623', orange:'#ff8c42', red:'#ff4f4f' };
+    for (const t of thresholds) {
+      if (val <= t.max) return `color:${map[t.color]};font-weight:700`;
+    }
+    return `color:${map['red']};font-weight:700`;
+  }
+  function clrHigh(val, thresholds) {
+    // 높을수록 좋은 경우 (HDL 등)
+    if (val == null) return 'color:var(--muted)';
+    const map = { green:'#00c896', yellow:'#f5a623', orange:'#ff8c42', red:'#ff4f4f' };
+    for (const t of thresholds) {
+      if (val >= t.min) return `color:${map[t.color]};font-weight:700`;
+    }
+    return `color:#ff4f4f;font-weight:700`;
+  }
+
+  // BMI: <18.5 저체중(노랑), 18.5~24.9 정상(초록), 25~29.9 과체중(노랑), 30~34.9 비만(주황), 35+ 고도비만(빨강)
+  const bmiFn = (v) => {
+    if (v == null) return 'color:var(--muted)';
+    const map = { green:'#00c896', yellow:'#f5a623', orange:'#ff8c42', red:'#ff4f4f' };
+    if (v < 18.5) return `color:${map.yellow};font-weight:700`;
+    if (v < 25)   return `color:${map.green};font-weight:700`;
+    if (v < 30)   return `color:${map.yellow};font-weight:700`;
+    if (v < 35)   return `color:${map.orange};font-weight:700`;
+    return `color:${map.red};font-weight:700`;
+  };
+  // 허리둘레: 남 <90 정상, 90~99 주의, 100+ 위험 / 여 <85 정상, 85~94 주의, 95+ 위험
+  const waistFn = (v, gender) => {
+    if (v == null) return 'color:var(--muted)';
+    const [ok, warn] = gender === 'female' ? [85, 95] : [90, 100];
+    if (v < ok)   return 'color:#00c896;font-weight:700';
+    if (v < warn) return 'color:#f5a623;font-weight:700';
+    return 'color:#ff4f4f;font-weight:700';
+  };
+  // 수면: 7~8.5 정상, 6~8.9 주의, <6 또는 >9 위험
+  const sleepFn = (v) => {
+    if (v == null) return 'color:var(--muted)';
+    if (v >= 7 && v <= 8.5) return 'color:#00c896;font-weight:700';
+    if (v >= 6 && v <= 9)   return 'color:#f5a623;font-weight:700';
+    return 'color:#ff4f4f;font-weight:700';
+  };
+  // 스트레스: 1 정상, 2 주의, 3 위험, 4 매우위험
+  const stressFn = (v) => clr(v, [{max:1,color:'green'},{max:2,color:'yellow'},{max:3,color:'orange'}]);
+  // 흡연 상태
+  const smokeFn = (s) => {
+    if (!s) return 'color:var(--muted)';
+    if (s === 'never') return 'color:#00c896;font-weight:700';
+    if (s === 'quit')  return 'color:#f5a623;font-weight:700';
+    return 'color:#ff4f4f;font-weight:700';
+  };
+  // 흡연량(개/일): 0 정상, 1~9 주의, 10~19 위험, 20+ 매우위험
+  const cigFn = (v) => clr(v, [{max:0,color:'green'},{max:9,color:'yellow'},{max:19,color:'orange'}]);
+  // 주당 알코올(g): <70 정상, 70~139 주의, 140~224 위험, 225+ 매우위험
+  const alcFn = (v) => clr(v, [{max:69,color:'green'},{max:139,color:'yellow'},{max:224,color:'orange'}]);
+  // 운동일/주: 5+ 최고, 3~4 좋음, 1~2 주의, 0 위험
+  const exFn = (v) => clrHigh(v, [{min:5,color:'green'},{min:3,color:'yellow'},{min:1,color:'orange'}]);
+  // 혈압(수축기): <120 정상, 120~139 주의, 140~159 위험, 160+ 매우위험
+  const bpFn = (v) => clr(v, [{max:119,color:'green'},{max:139,color:'yellow'},{max:159,color:'orange'}]);
+  // 공복혈당: <100 정상, 100~125 주의, 126~149 위험, 150+ 매우위험
+  const glucFn = (v) => clr(v, [{max:99,color:'green'},{max:125,color:'yellow'},{max:149,color:'orange'}]);
+  // 총콜레스테롤: <200 정상, 200~239 주의, 240~279 위험, 280+ 매우위험
+  const tcFn = (v) => clr(v, [{max:199,color:'green'},{max:239,color:'yellow'},{max:279,color:'orange'}]);
+  // LDL: <130 정상, 130~159 주의, 160~189 위험, 190+ 매우위험
+  const ldlFn = (v) => clr(v, [{max:129,color:'green'},{max:159,color:'yellow'},{max:189,color:'orange'}]);
+  // HDL: 60+ 정상, 40~59 주의, <40 위험 (높을수록 좋음)
+  const hdlFn = (v) => clrHigh(v, [{min:60,color:'green'},{min:40,color:'yellow'}]);
+  // 중성지방: <150 정상, 150~199 주의, 200~499 위험, 500+ 매우위험
+  const tgFn = (v) => clr(v, [{max:149,color:'green'},{max:199,color:'yellow'},{max:499,color:'orange'}]);
+  // ALT/AST: <40 정상, 40~79 주의, 80+ 위험
+  const altFn = (v) => clr(v, [{max:39,color:'green'},{max:79,color:'yellow'}]);
+  // GGT: <50 정상, 50~99 주의, 100+ 위험
+  const ggtFn = (v) => clr(v, [{max:49,color:'green'},{max:99,color:'yellow'}]);
+  // PHIN 점수 색상
+  const scoreFn = (v) => {
+    if (v == null) return 'color:var(--muted)';
+    if (v >= 80) return 'color:#00c896;font-weight:700';
+    if (v >= 65) return 'color:#6c63ff;font-weight:700';
+    if (v >= 50) return 'color:#f5a623;font-weight:700';
+    return 'color:#ff4f4f;font-weight:700';
+  };
+
+  function row(label, val, styleFn, unit='') {
+    const display = val != null ? val + unit : '-';
+    const style = styleFn ? styleFn(val) : '';
+    return `<div style="margin-bottom:5px">${label}: <b style="${style}">${display}</b></div>`;
+  }
+
+  const bmi = p.bmi ? Number(p.bmi).toFixed(1) : null;
+  const bp = p.systolic_bp && p.diastolic_bp ? `${p.systolic_bp}/${p.diastolic_bp}` : null;
+
+  document.getElementById('user-detail-title').textContent = (p.nickname||'익명') + ' — 상세';
+  document.getElementById('user-detail-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px">
+      <div class="card" style="padding:14px">
+        <div style="font-weight:700;margin-bottom:10px;color:var(--accent)">📊 점수</div>
+        <div style="margin-bottom:5px">PHIN점수: <b style="${scoreFn(p.phin_score)}">${p.phin_score??'-'}</b></div>
+        <div style="margin-bottom:5px">표시점수: <b style="${scoreFn(p.displayed_score)}">${p.displayed_score??'-'}</b></div>
+        <div style="margin-bottom:5px">백분위: <b>${p.percentile??'-'}</b></div>
+        <div style="margin-bottom:5px">신체나이: <b style="${p.body_age&&p.age&&p.body_age>p.age+5?'color:#ff4f4f;font-weight:700':p.body_age&&p.age&&p.body_age<p.age-2?'color:#00c896;font-weight:700':''}">${p.body_age??'-'}세</b></div>
+        <div style="margin-bottom:5px">OCR 수: <b style="${p.ocr_count>0?'color:#00c896;font-weight:700':'color:#f5a623;font-weight:700'}">${p.ocr_count??0}</b></div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div style="font-weight:700;margin-bottom:10px;color:var(--accent)">👤 기본</div>
+        <div style="margin-bottom:5px">성별: <b>${gL[p.gender]||'-'}</b></div>
+        <div style="margin-bottom:5px">나이: <b>${p.age??'-'}세</b></div>
+        <div style="margin-bottom:5px">키: <b>${p.height??'-'}cm</b></div>
+        <div style="margin-bottom:5px">체중: <b>${p.weight??'-'}kg</b></div>
+        <div style="margin-bottom:5px">BMI: <b style="${bmiFn(bmi?parseFloat(bmi):null)}">${bmi??'-'}</b></div>
+        <div style="margin-bottom:5px">허리둘레: <b style="${waistFn(p.waist_cm,p.gender)}">${p.waist_cm??'-'}cm</b></div>
+        <div style="margin-bottom:5px">MBTI: <b>${p.mbti||'-'}</b></div>
+      </div>
+      <div class="card" style="padding:14px">
+        <div style="font-weight:700;margin-bottom:10px;color:var(--accent)">🚬 흡연·음주</div>
+        <div style="margin-bottom:5px">흡연: <b style="${smokeFn(p.smoking_status)}">${smL[p.smoking_status]||'-'}</b></div>
+        ${row('흡연량', p.cigarettes_per_day, cigFn, '개/일')}
+        ${row('흡연기간', p.smoking_years, null, '년')}
+        ${row('금연', p.quit_months, null, '개월')}
+        <div style="margin-bottom:5px">음주: <b style="${p.drinking_status==='none'?'color:#00c896;font-weight:700':p.drinking_status==='heavy'?'color:#ff4f4f;font-weight:700':p.drinking_status?'color:#f5a623;font-weight:700':''}">${drL[p.drinking_status]||'-'}</b></div>
+        ${row('주당알코올', p.weekly_alcohol_grams, alcFn, 'g')}
+        ${row('금주', p.drinking_quit_months, null, '개월')}
+      </div>
+      <div class="card" style="padding:14px">
+        <div style="font-weight:700;margin-bottom:10px;color:var(--accent)">🏃 생활습관</div>
+        ${row('수면', p.sleep_hours, sleepFn, 'h')}
+        ${row('스트레스', p.stress_level, stressFn)}
+        ${row('운동일/주', p.exercise_days, exFn, '일')}
+        ${row('운동분', p.exercise_minutes, null, '분')}
+        ${row('CardioLv', p.cardio_level, null)}
+        <div style="margin-bottom:5px">식사유형: <b>${p.eating_type||'-'}</b></div>
+        <div style="margin-bottom:5px">폭식패턴: <b style="${p.binge_pattern&&p.binge_pattern!=='none'?'color:#ff4f4f;font-weight:700':'color:#00c896;font-weight:700'}">${p.binge_pattern||'-'}</b></div>
+      </div>
+      <div class="card" style="padding:14px;grid-column:span 2">
+        <div style="font-weight:700;margin-bottom:10px;color:var(--accent)">🩺 혈액·검진 수치</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+          <div>혈압: <b style="${bpFn(p.systolic_bp)}">${bp??'-'}</b></div>
+          <div>공복혈당: <b style="${glucFn(p.fasting_glucose)}">${p.fasting_glucose??'-'}</b></div>
+          <div>총콜레스테롤: <b style="${tcFn(p.total_cholesterol)}">${p.total_cholesterol??'-'}</b></div>
+          <div>LDL: <b style="${ldlFn(p.ldl)}">${p.ldl??'-'}</b></div>
+          <div>HDL: <b style="${hdlFn(p.hdl)}">${p.hdl??'-'}</b></div>
+          <div>중성지방: <b style="${tgFn(p.triglycerides)}">${p.triglycerides??'-'}</b></div>
+          <div>ALT: <b style="${altFn(p.alt)}">${p.alt??'-'}</b></div>
+          <div>AST: <b style="${altFn(p.ast)}">${p.ast??'-'}</b></div>
+          <div>GGT: <b style="${ggtFn(p.ggt)}">${p.ggt??'-'}</b></div>
+        </div>
+        <div style="margin-top:12px;font-size:11px;color:var(--muted)">
+          🟢 정상 &nbsp; 🟡 주의 &nbsp; 🟠 위험 &nbsp; 🔴 매우위험
+        </div>
+      </div>
+    </div>
+  `;
+  openModal('modal-user-detail');
+}
+
+let _deleteTargetUid = null;
+let _deleteTargetName = null;
+
+function confirmDeleteUser() {
+  const title = document.getElementById('user-detail-title').textContent;
+  _deleteTargetName = title.replace(' — 상세', '');
+  _deleteTargetUid = _currentDetailUid;
+  if (!_deleteTargetUid) { toast('유저 ID를 찾을 수 없습니다'); return; }
+
+  // 1차 확인
+  const ok1 = confirm(
+    `⚠️ [1차 확인]\n\n` +
+    `"${_deleteTargetName}" 계정의 앱 데이터를 삭제합니다.\n\n` +
+    `• user_profiles 및 모든 관련 데이터가 삭제됩니다.\n` +
+    `• auth 계정은 유지됩니다 (Supabase 콘솔에서 별도 삭제).\n` +
+    `• 이 작업은 되돌릴 수 없습니다.\n\n` +
+    `계속하시겠습니까?`
+  );
+  if (!ok1) return;
+
+  // 2차 확인 — 닉네임 직접 입력
+  const typed = prompt(
+    `⛔ [2차 확인 — 최종]\n\n` +
+    `정말 삭제하려면 아래 칸에 닉네임을 정확히 입력하세요:\n\n` +
+    `닉네임: ${_deleteTargetName}`
+  );
+  if (typed === null) return; // 취소
+  if (typed.trim() !== _deleteTargetName) {
+    alert('닉네임이 일치하지 않습니다. 삭제가 취소되었습니다.');
+    return;
+  }
+
+  deleteUserData(_deleteTargetUid, _deleteTargetName);
+}
+
+async function deleteUserData(uid, name) {
+  closeModal('modal-user-detail');
+  toast('삭제 중...', 5000);
+
+  // 의존 순서대로 삭제 (FK 제약 고려)
+  const tables = [
+    { table: 'self_check_log',          col: 'user_id' },
+    { table: 'feedback_votes',          col: 'user_id' },
+    { table: 'feedback',                col: 'user_id' },
+    { table: 'daily_cycle_log',         col: 'user_id' },
+    { table: 'daily_activity',          col: 'user_id' },
+    { table: 'exercise_logs',           col: 'user_id' },
+    { table: 'calorie_logs',            col: 'user_id' },
+    { table: 'health_records',          col: 'user_id' },
+    { table: 'health_scores',           col: 'user_id' },
+    { table: 'health_vitals',           col: 'user_id' },
+    { table: 'health_predictions',      col: 'user_id' },
+    { table: 'body_status_cache',       col: 'user_id' },
+    { table: 'reports',                 col: 'user_id' },
+    { table: 'saved_contents',          col: 'user_id' },
+    { table: 'gpt_usage_log',           col: 'user_id' },
+    { table: 'web_sessions',            col: 'user_id' },
+    { table: 'family_history',          col: 'user_id' },
+    { table: 'lifestyle',               col: 'user_id' },
+    { table: 'onboarding_step2',        col: 'user_id' },
+    { table: 'custom_keywords',         col: 'user_id' },
+    { table: 'phin_score_detail',       col: 'user_id' },
+    { table: 'body_measurements',       col: 'user_id' },
+    { table: 'fitness_test_results',    col: 'user_id' },
+    { table: 'mission_daily_feedback',  col: 'user_id' },
+    { table: 'score_history',           col: 'user_id' },
+    { table: 'user_missions',           col: 'user_id' },
+    { table: 'user_profiles',           col: 'id'      },
+  ];
+
+  const errors = [];
+  for (const { table, col } of tables) {
+    const { error } = await sb.from(table).delete().eq(col, uid);
+    if (error && error.code !== 'PGRST116') {
+      // PGRST116 = 0 rows affected (테이블에 데이터 없음 — 정상)
+      errors.push(`${table}: ${error.message}`);
+    }
+  }
+
+  if (errors.length > 0) {
+    toast(`일부 오류: ${errors[0]}`, 5000);
+    console.error('deleteUserData errors:', errors);
+  } else {
+    toast(`✓ "${name}" 앱 데이터 삭제 완료`);
+  }
+  loadUsers(); // 목록 갱신
+}
+
+// ===== ⑦ 테스트 (가상 사용자 시뮬레이션) =====
+const SIM_PROFILE_FIELDS = [
+  { k: 'age', l: '나이', t: 'num' },
+  { k: 'gender', l: '성별', t: 'sel', o: [['male','남'],['female','여']] },
+  { k: 'height_cm', l: '키(cm)', t: 'num' },
+  { k: 'weight_kg', l: '체중(kg)', t: 'num' },
+  { k: 'waist_cm', l: '허리(cm)', t: 'num' },
+  { k: 'smoking_status', l: '흡연', t: 'sel', o: [['never','비흡연'],['current','흡연중'],['quit','금연'],['past','과거흡연']] },
+  { k: 'cigarettes_per_day', l: '하루 흡연량', t: 'num' },
+  { k: 'drinking_status', l: '음주', t: 'sel', o: [['none','금주'],['light','가볍게'],['moderate','보통'],['heavy','많이']] },
+  { k: 'weekly_alcohol_grams', l: '주간 음주(g)', t: 'num' },
+  { k: 'exercise_days', l: '주 운동일수', t: 'num' },
+  { k: 'exercise_minutes', l: '운동 시간(분)', t: 'num' },
+  { k: 'sleep_hours', l: '수면(시간)', t: 'num' },
+  { k: 'stress_level', l: '스트레스(1~5)', t: 'num' },
+  { k: 'eating_type', l: '식습관', t: 'text' },
+  { k: 'systolic_bp', l: '수축기 혈압', t: 'num' },
+  { k: 'diastolic_bp', l: '이완기 혈압', t: 'num' },
+  { k: 'fasting_glucose', l: '공복혈당', t: 'num' },
+  { k: 'total_cholesterol', l: '총콜레스테롤', t: 'num' },
+  { k: 'hdl', l: 'HDL', t: 'num' },
+  { k: 'triglycerides', l: '중성지방', t: 'num' },
+];
+const SIM_PLAN_SEL = {
+  logged: [['yes','기록함'],['skip','건너뜀']],
+  sleep: [['good','좋음'],['normal','보통'],['poor','나쁨']],
+  exercise: [['yes','함'],['no','안 함']],
+  mission: [['done','수행'],['skip','미수행']],
+};
+let _simPersonas = [];
+let _simEditId = null;
+
+function simEsc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+function simOpts(list, cur) {
+  return list.map(([val, lbl]) => `<option value="${val}" ${val === cur ? 'selected' : ''}>${lbl}</option>`).join('');
+}
+function simScoreColor(s) {
+  return s >= 71 ? '#00c896' : s >= 31 ? '#f5a623' : '#ff4f4f';
+}
+
+async function loadSim() {
+  loadSimTrendUsers();
+  const [{ data: ps }, { data: rs }] = await Promise.all([
+    sb.from('sim_personas').select('*').order('created_at', { ascending: false }),
+    sb.from('sim_runs').select('*, sim_personas(name)').order('run_at', { ascending: false }).limit(100),
+  ]);
+  _simPersonas = ps || [];
+  document.getElementById('sim-persona-tbody').innerHTML = _simPersonas.length ? _simPersonas.map(p => `
+    <tr>
+      <td>${simEsc(p.name)}</td>
+      <td>${simEsc(p.profile?.age ?? '-')} / ${simEsc(p.profile?.gender ?? '-')}</td>
+      <td class="text-muted" style="font-size:12px">${simEsc(p.memo || '-')}</td>
+      <td class="text-muted" style="font-size:12px">${new Date(p.updated_at).toLocaleString('ko-KR')}</td>
+      <td>
+        <button class="btn btn-ghost" onclick="openSimPersona('${p.id}')">편집</button>
+        <button class="btn btn-ghost" onclick="cloneSimPersona('${p.id}')">복제</button>
+        <button class="btn btn-danger" onclick="deleteSimPersona('${p.id}')">삭제</button>
+      </td>
+    </tr>`).join('') : '<tr><td colspan="5" class="text-muted">페르소나 없음</td></tr>';
+
+  document.getElementById('sim-run-tbody').innerHTML = (rs || []).length ? rs.map(r => {
+    const fails = r.summary?.fails?.length || 0;
+    const cls = r.status === 'pass' ? 'badge-green' : r.status === 'running' ? 'badge-gray' : 'badge-red';
+    return `<tr>
+      <td class="text-muted" style="font-size:12px">${new Date(r.run_at).toLocaleString('ko-KR')}</td>
+      <td>${simEsc(r.sim_personas?.name || '-')}</td>
+      <td><span class="badge ${cls}">${simEsc(r.status)}</span></td>
+      <td>${fails ? `<span class="badge badge-red">${fails}건</span>` : '<span class="text-muted">0</span>'}</td>
+      <td><button class="btn btn-ghost" onclick="showSimRun('${r.id}')">상세</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="text-muted">실행 기록 없음</td></tr>';
+}
+
+function openSimPersona(id) {
+  _simEditId = id || null;
+  const p = id ? _simPersonas.find(x => x.id === id) : null;
+  const prof = p?.profile || {};
+  const plan = p?.daily_plan || [];
+  document.getElementById('sim-persona-title').textContent = p ? '페르소나 편집' : '새 페르소나';
+  document.getElementById('sp-name').value = p?.name || '';
+  document.getElementById('sp-memo').value = p?.memo || '';
+  document.getElementById('sp-profile-grid').innerHTML = SIM_PROFILE_FIELDS.map(f => {
+    const cur = prof[f.k] ?? '';
+    const input = f.t === 'sel'
+      ? `<select id="spp-${f.k}">${simOpts(f.o, cur)}</select>`
+      : `<input id="spp-${f.k}" type="${f.t === 'num' ? 'number' : 'text'}" step="any" value="${simEsc(cur)}">`;
+    return `<div class="form-row" style="margin:0"><label>${f.l}</label>${input}</div>`;
+  }).join('');
+  document.getElementById('sp-plan-tbody').innerHTML = [1,2,3,4,5,6,7].map(d => {
+    const r = plan[d - 1] || {};
+    return `<tr>
+      <td>D${d}</td>
+      <td><select id="spd-${d}-logged">${simOpts(SIM_PLAN_SEL.logged, r.logged || 'yes')}</select></td>
+      <td><select id="spd-${d}-sleep">${simOpts(SIM_PLAN_SEL.sleep, r.sleep || 'normal')}</select></td>
+      <td><select id="spd-${d}-exercise">${simOpts(SIM_PLAN_SEL.exercise, r.exercise || 'no')}</select></td>
+      <td><input id="spd-${d}-alcohol" type="number" min="0" value="${r.alcohol_g ?? 0}" style="width:80px"></td>
+      <td><input id="spd-${d}-water" type="number" min="0" value="${r.water_ml ?? 0}" style="width:80px"></td>
+      <td><select id="spd-${d}-mission">${simOpts(SIM_PLAN_SEL.mission, r.mission || 'skip')}</select></td>
+    </tr>`;
+  }).join('');
+  openModal('modal-sim-persona');
+}
+
+async function saveSimPersona() {
+  const name = document.getElementById('sp-name').value.trim();
+  if (!name) { toast('이름을 입력하세요'); return; }
+  const profile = {};
+  SIM_PROFILE_FIELDS.forEach(f => {
+    const val = document.getElementById('spp-' + f.k).value;
+    if (val === '') return;
+    profile[f.k] = f.t === 'num' ? Number(val) : val;
+  });
+  const daily_plan = [1,2,3,4,5,6,7].map(d => ({
+    day: d,
+    logged: document.getElementById(`spd-${d}-logged`).value,
+    sleep: document.getElementById(`spd-${d}-sleep`).value,
+    exercise: document.getElementById(`spd-${d}-exercise`).value,
+    alcohol_g: Number(document.getElementById(`spd-${d}-alcohol`).value) || 0,
+    water_ml: Number(document.getElementById(`spd-${d}-water`).value) || 0,
+    mission: document.getElementById(`spd-${d}-mission`).value,
+  }));
+  const payload = { name, profile, daily_plan, memo: document.getElementById('sp-memo').value.trim() || null, updated_at: new Date().toISOString() };
+  const { error } = _simEditId
+    ? await sb.from('sim_personas').update(payload).eq('id', _simEditId)
+    : await sb.from('sim_personas').insert(payload);
+  if (error) { toast('저장 실패: ' + error.message); return; }
+  toast('저장 완료 ✓'); closeModal('modal-sim-persona'); loadSim();
+}
+
+async function cloneSimPersona(id) {
+  const { data: p, error } = await sb.from('sim_personas').select('*').eq('id', id).single();
+  if (error || !p) { toast('복제 실패'); return; }
+  const { id: _omit, created_at, updated_at, ...rest } = p;
+  const { error: e2 } = await sb.from('sim_personas').insert({ ...rest, name: p.name + ' (복제)' });
+  if (e2) { toast('복제 실패: ' + e2.message); return; }
+  toast('복제 완료 ✓'); loadSim();
+}
+
+async function deleteSimPersona(id) {
+  if (!confirm('페르소나와 연결된 실행 기록을 모두 삭제합니다. 계속하시겠습니까?')) return;
+  const { error } = await sb.from('sim_personas').delete().eq('id', id);
+  if (error) { toast('삭제 실패: ' + error.message); return; }
+  toast('삭제 완료'); loadSim();
+}
+
+async function showSimRun(id) {
+  const { data: r, error } = await sb.from('sim_runs').select('*, sim_personas(name)').eq('id', id).single();
+  if (error || !r) { toast('실행 기록을 불러올 수 없습니다'); return; }
+  const s = r.summary || {};
+  document.getElementById('sim-run-title').textContent = `${r.sim_personas?.name || '-'} · ${new Date(r.run_at).toLocaleString('ko-KR')}`;
+
+  // 점수 추이 (SVG). 색상: 71+ 초록 / 31~70 노랑 / 1~30 빨강
+  const scores = (s.scores || []).slice().sort((a, b) => a.day - b.day);
+  const W = 640, H = 180, P = 28;
+  const xOf = d => P + (d - 1) * ((W - P * 2) / 6);
+  const yOf = v => H - P - (Math.max(0, Math.min(100, v)) / 100) * (H - P * 2);
+  const pts = scores.map(p => `${xOf(p.day)},${yOf(p.score)}`).join(' ');
+  document.getElementById('sr-chart').innerHTML = scores.length ? `
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">
+      <line x1="${P}" y1="${yOf(70)}" x2="${W-P}" y2="${yOf(70)}" stroke="#f5a623" stroke-dasharray="4 4" opacity=".5"/>
+      <line x1="${P}" y1="${yOf(30)}" x2="${W-P}" y2="${yOf(30)}" stroke="#ff4f4f" stroke-dasharray="4 4" opacity=".5"/>
+      <polyline points="${pts}" fill="none" stroke="var(--accent2)" stroke-width="2"/>
+      ${scores.map(p => `<circle cx="${xOf(p.day)}" cy="${yOf(p.score)}" r="4" fill="${simScoreColor(p.score)}"><title>D${p.day}: ${p.score}점</title></circle>
+        <text x="${xOf(p.day)}" y="${H-8}" font-size="11" text-anchor="middle" fill="var(--muted)">D${p.day}</text>`).join('')}
+    </svg>` : '<p class="text-muted">점수 데이터 없음</p>';
+
+  // 스크린샷 (비공개 버킷 → 서명 URL, 1시간)
+  const shots = s.screens || [];
+  const signed = await Promise.all(shots.map(async sc => {
+    const { data } = await sb.storage.from('sim-results').createSignedUrl(sc.path, 3600);
+    return { ...sc, url: data?.signedUrl };
+  }));
+  document.getElementById('sr-shots').innerHTML = signed.length ? signed.map(sc => `
+    <div style="text-align:center;font-size:12px">
+      ${sc.url ? `<a href="${sc.url}" target="_blank"><img src="${sc.url}" style="width:100%;border-radius:8px;border:1px solid var(--border)"></a>` : '<span class="text-muted">로드 실패</span>'}
+      <div class="text-muted">D${sc.day}</div>
+    </div>`).join('') : '<p class="text-muted">스크린샷 없음</p>';
+
+  document.getElementById('sr-popups').innerHTML = (s.popups || []).map(p => `<li>D${simEsc(p.day)} · ${simEsc(p.text)}</li>`).join('') || '<li class="text-muted">없음</li>';
+  document.getElementById('sr-missions').innerHTML = (s.missions || []).map(m => `<li>D${simEsc(m.day)} · ${simEsc(m.text)} ${m.done ? '✓' : '✗'}</li>`).join('') || '<li class="text-muted">없음</li>';
+  document.getElementById('sr-fails').innerHTML = (s.fails || []).map(f => `<li style="color:var(--danger)">[${simEsc(f.type)}] D${simEsc(f.day ?? '-')} · ${simEsc(f.msg)}</li>`).join('') || '<li class="text-muted">FAIL 없음</li>';
+  openModal('modal-sim-run');
+}
+
+// ===== 시뮬레이션 추이 그래프 (sim 계정 실제 저장값) =====
+function simLineChart(series, opts = {}) {
+  const W = 640, H = 200, P = 34;
+  const all = series.flatMap(s => s.points.map(p => p.v)).filter(v => v != null && !isNaN(v));
+  if (!all.length) return '<p class="text-muted">데이터 없음</p>';
+  const lo = opts.min ?? Math.min(...all), hi = opts.max ?? Math.max(...all);
+  const span = (hi - lo) || 1;
+  const n = Math.max(...series.map(s => s.points.length), 1);
+  const x = i => P + (n <= 1 ? 0 : i * ((W - P * 2) / (n - 1)));
+  const y = v => H - P - ((v - lo) / span) * (H - P * 2);
+  const lines = series.map(s => {
+    const pts = s.points.map((p, i) => p.v == null ? null : `${x(i)},${y(p.v)}`).filter(Boolean).join(' ');
+    const dots = s.points.map((p, i) => p.v == null ? '' :
+      `<circle cx="${x(i)}" cy="${y(p.v)}" r="3.5" fill="${s.color}"><title>${simEsc(s.points[i].label)}: ${p.v}</title></circle>`).join('');
+    return `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2"/>${dots}`;
+  }).join('');
+  const labels = (series[0]?.points || []).map((p, i) =>
+    `<text x="${x(i)}" y="${H - 10}" font-size="11" text-anchor="middle" fill="var(--muted)">${simEsc(p.label)}</text>`).join('');
+  const legend = series.map(s => `<span style="color:${s.color};margin-right:12px">● ${simEsc(s.name)}</span>`).join('');
+  return `<div style="margin-bottom:6px;font-size:12px">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">
+      <line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="var(--border,#ccc)"/>
+      ${lines}${labels}
+    </svg>`;
+}
+
+async function loadSimTrendUsers() {
+  const { data } = await sb.from('user_profiles').select('id,email,nickname').like('email', 'sim%@phin.health');
+  const sel = document.getElementById('sim-trend-user');
+  sel.innerHTML = '<option value="">계정 선택</option>' + (data || []).map(u =>
+    `<option value="${u.id}">${simEsc(u.nickname || u.email)} (${simEsc(u.email)})</option>`).join('');
+}
+
+async function loadSimTrend() {
+  const uid = document.getElementById('sim-trend-user').value;
+  const body = document.getElementById('sim-trend-body');
+  if (!uid) { body.textContent = '계정을 선택하세요'; return; }
+  body.textContent = '로딩 중...';
+  const [{ data: scores }, { data: vitals }, { data: missions }] = await Promise.all([
+    sb.from('score_history').select('recorded_date,phin_score,body_age,risk_base,active_ceiling').eq('user_id', uid).order('recorded_date'),
+    sb.from('body_measurements').select('measured_at,weight_kg,systolic_bp,diastolic_bp,fasting_glucose').eq('user_id', uid).order('measured_at'),
+    sb.from('user_missions').select('domain,mission_type,start_date,target_value,status,current_value').eq('user_id', uid).order('start_date'),
+  ]);
+  const sd = d => (d || '').slice(5);
+  const scorePts = (scores || []).map(r => ({ label: sd(r.recorded_date), v: r.phin_score }));
+  const agePts = (scores || []).map(r => ({ label: sd(r.recorded_date), v: r.body_age }));
+  const vit = vitals || [];
+  const wPts = vit.map(r => ({ label: sd(r.measured_at), v: r.weight_kg }));
+  const bpS = vit.map(r => ({ label: sd(r.measured_at), v: r.systolic_bp }));
+  const bpD = vit.map(r => ({ label: sd(r.measured_at), v: r.diastolic_bp }));
+  const gPts = vit.map(r => ({ label: sd(r.measured_at), v: r.fasting_glucose }));
+  const mRows = (missions || []).map(m => `<tr><td>${simEsc(m.domain)}</td><td>${simEsc(m.mission_type)}</td><td>${simEsc(m.start_date)}</td><td>${simEsc(m.target_value)}</td><td>${simEsc(m.current_value ?? '-')}</td><td>${simEsc(m.status)}</td></tr>`).join('');
+  body.innerHTML = `
+    ${simDailyTable(scores, vit)}
+    <h4 style="margin:14px 0 8px">PHIN 점수 · 신체나이 (score_history)</h4>
+    ${simLineChart([{ name: 'PHIN 점수', color: '#00c896', points: scorePts }, { name: '신체나이', color: '#6c63ff', points: agePts }])}
+    <h4 style="margin:14px 0 8px">체중 (kg)</h4>
+    ${simLineChart([{ name: '체중', color: '#00b4d8', points: wPts }])}
+    <h4 style="margin:14px 0 8px">혈압 (mmHg)</h4>
+    ${simLineChart([{ name: '수축기', color: '#ff4f4f', points: bpS }, { name: '이완기', color: '#f5a623', points: bpD }])}
+    <h4 style="margin:14px 0 8px">공복혈당 (mg/dL)</h4>
+    ${simLineChart([{ name: '공복혈당', color: '#8e44ad', points: gPts }])}
+    <h4 style="margin:14px 0 8px">미션 (user_missions)</h4>
+    <table><thead><tr><th>영역</th><th>유형</th><th>시작일</th><th>목표</th><th>현재</th><th>상태</th></tr></thead>
+    <tbody>${mRows || '<tr><td colspan="6" class="text-muted">미션 없음</td></tr>'}</tbody></table>`;
+}
+
+// ===== 날짜별 기록 표 (점수 포함) =====
+function simDailyTable(scores, vitals) {
+  const byDate = {};
+  (scores || []).forEach(r => {
+    byDate[r.recorded_date] = { ...(byDate[r.recorded_date] || {}), score: r.phin_score, age: r.body_age };
+  });
+  (vitals || []).forEach(r => {
+    byDate[r.measured_at] = { ...(byDate[r.measured_at] || {}), w: r.weight_kg, sbp: r.systolic_bp, dbp: r.diastolic_bp, g: r.fasting_glucose };
+  });
+  const rows = Object.keys(byDate).sort().map(d => {
+    const r = byDate[d];
+    const sc = r.score != null ? `<span style="color:${simScoreColor(r.score)};font-weight:700">${r.score}</span>` : '-';
+    const bp = r.sbp != null ? `${r.sbp}/${r.dbp}` : '-';
+    return `<tr><td>${simEsc(d)}</td><td>${sc}</td><td>${r.age ?? '-'}</td><td>${r.w ?? '-'}</td><td>${bp}</td><td>${r.g ?? '-'}</td></tr>`;
+  }).join('');
+  return `<h4 style="margin:8px 0">날짜별 기록 (점수 포함)</h4>
+    <table><thead><tr><th>날짜</th><th>PHIN</th><th>신체나이</th><th>체중(kg)</th><th>혈압</th><th>혈당</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="text-muted">기록 없음</td></tr>'}</tbody></table>`;
+}
+
+// ===== 발생 오류 · 수정 여부 (상태는 코드 기준) =====
+// fixed: 'done' 수정 완료(코드) / 'verify' 수정했고 로컬 검증 대기 / 'open' 미수정 / 'decide' 사용자 결정 필요 / 'env' 테스트 환경 문제
+const SIM_ISSUES = [
+  { id: 'P1', title: '걸음수 권한 팝업이 다음 날 재등장', fixed: 'verify', note: '자동 팝업 제거, 미션 확정 직후 1회로 변경' },
+  { id: 'P2', title: '온보딩이 재실행마다 1단계로 복귀 (닉네임 게이트)', fixed: 'done', note: 'sim03 기준 재실행 시 대시보드 직행 확인' },
+  { id: 'P3', title: '온보딩 나이 슬라이더 오조작 (자동화 좌표)', fixed: 'env', note: '테스트 도구 문제, 앱 아님' },
+  { id: 'P4', title: '에뮬레이터 프로세스 자동 종료', fixed: 'env', note: '환경 문제, 완화 조치 적용' },
+  { id: 'P5', title: '날짜 변경 후 자동 시간 동기화 충돌', fixed: 'env', note: '테스트 도구 문제' },
+  { id: 'P6', title: '"건강 체크" 팝업 노출 조건 불명확', fixed: 'verify', note: '건강 체크 14일 주기 큐 적용, 검증 대기' },
+  { id: 'P7', title: '혈압·혈당·체중 저장 직후 목록 반영 지연', fixed: 'verify', note: '저장 직후 낙관 반영 적용' },
+  { id: 'P8', title: 'Stats Health 탭에 공복혈당 미표시', fixed: 'open', note: '미수정 (확인 필요)' },
+  { id: 'P9', title: '검진수치 요약 문구와 개별 판정 불일치', fixed: 'open', note: '미수정' },
+  { id: 'P10', title: '대시보드 카드 위치 변동으로 자동 탭 오동작', fixed: 'env', note: '테스트 도구 문제' },
+  { id: 'P11', title: '미션 걸음 목표: 적음 선택 후 요약 4000보', fixed: 'decide', note: '요약 표시 수정. 목표값 3000 변경 여부 결정 필요' },
+  { id: 'P12', title: '미션 마법사 한국어·영어 혼용', fixed: 'open', note: '미수정 (l10n 목록 작성 단계)' },
+  { id: 'P13', title: '미션 확정 후 대시보드 미반영', fixed: 'verify', note: '복귀 즉시 카드 갱신 적용, 검증 대기' },
+  { id: 'P14', title: '일일 미션 체크 카드가 새 미션을 못 읽음', fixed: 'verify', note: '새 미션 체계로 통일, 검증 대기' },
+  { id: 'P15', title: '톤 선택 팝업이 가입 2일차에 노출', fixed: 'verify', note: '가입 당일 큐 순서에서만 노출, 검증 대기' },
+  { id: 'P16', title: '나이 슬라이더를 자동화로 조작 불가', fixed: 'env', note: '테스트 도구 한계' },
+  { id: 'P17', title: '입력 1회 추가로 하루 만에 점수 +8 (84 → 92)', fixed: 'decide', note: '원인 확정(미측정 감점 해제). 수정 방식 결정 필요' },
+  { id: 'P18', title: '입력이 쌓여도 점수 92에서 고정', fixed: 'decide', note: '원인 추정(천장 91.5). 수정 방식 결정 필요' },
+  { id: 'E1', title: 'flutter test: test_smoking.dart 가 존재하지 않는 getter 사용', fixed: 'open', note: '테스트 파일 수정 필요 (앱 빌드 영향 없음)' },
+  { id: 'E2', title: 'flutter test: widget_test.dart 의 MyApp 참조 오류', fixed: 'open', note: '테스트 파일 수정 필요 (앱 빌드 영향 없음)' },
+];
+
+const SIM_FIX_LABEL = {
+  done: '<span class="badge badge-green">수정 완료</span>',
+  verify: '<span class="badge badge-purple">수정 · 검증 대기</span>',
+  open: '<span class="badge badge-red">미수정</span>',
+  decide: '<span class="badge badge-warn">결정 필요</span>',
+  env: '<span class="badge badge-gray">테스트 환경</span>',
+};
+
+function showSimIssues() {
+  document.getElementById('sim-issues-tbody').innerHTML = SIM_ISSUES.map(i =>
+    `<tr><td>${simEsc(i.id)}</td><td>${simEsc(i.title)}<div class="text-muted" style="font-size:12px">${simEsc(i.note)}</div></td>
+     <td>${SIM_FIX_LABEL[i.fixed] || simEsc(i.fixed)}</td><td class="text-muted" style="font-size:12px">${i.fixed === 'done' ? '검증 완료' : i.fixed === 'verify' ? '로컬 APK 검증 필요' : ''}</td></tr>`
+  ).join('');
+  openModal('modal-sim-issues');
+}
+
+// ===== ⑥ 앱 설정 =====
+async function loadConfig() {
+  const { data, error } = await sb.from('app_config').select('*').order('key');
+  const tbody = document.getElementById('config-tbody');
+  if (error || !data?.length) {
+    document.getElementById('config-count-label').textContent = '전체 0건';
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">${error ? '오류 발생' : '설정 없음'}</td></tr>`; return;
+  }
+  document.getElementById('config-count-label').textContent = `전체 ${data.length}건`;
+  tbody.innerHTML = data.map((d, i) => `
+    <tr>
+      <td class="text-muted">${i + 1}</td>
+      <td style="font-family:monospace;color:var(--accent)">${d.key}</td>
+      <td style="font-family:monospace;font-size:12px;color:var(--muted)">${JSON.stringify(d.value)}</td>
+      <td class="text-muted">${fmtDate(d.updated_at)}</td>
+      <td>
+        <div class="flex-gap">
+          <button class="btn btn-sm btn-ghost" onclick="editConfig('${d.key}')">수정</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteConfig('${d.key}')">삭제</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openConfigModal(d = null) {
+  document.getElementById('config-modal-title').textContent = d ? '설정 수정' : '설정 추가';
+  document.getElementById('config-edit-key').value = d?.key || '';
+  document.getElementById('config-key').value = d?.key || '';
+  document.getElementById('config-key').disabled = !!d;
+  document.getElementById('config-value').value = d ? JSON.stringify(d.value, null, 2) : '';
+  openModal('modal-config');
+}
+
+async function editConfig(key) {
+  const { data } = await sb.from('app_config').select('*').eq('key', key).single();
+  if (data) openConfigModal(data);
+}
+
+async function saveConfig() {
+  const editKey = document.getElementById('config-edit-key').value;
+  const key = document.getElementById('config-key').value.trim();
+  const valueRaw = document.getElementById('config-value').value.trim();
+  if (!key) { toast('키를 입력하세요'); return; }
+  let value;
+  try { value = JSON.parse(valueRaw); } catch { value = valueRaw; }
+  const payload = { key, value, updated_at: new Date().toISOString() };
+  const { error } = editKey
+    ? await sb.from('app_config').update({ value, updated_at: payload.updated_at }).eq('key', editKey)
+    : await sb.from('app_config').upsert(payload, { onConflict: 'key' });
+  if (error) { toast('저장 실패: ' + error.message); return; }
+  toast('저장 완료 ✓'); closeModal('modal-config'); loadConfig();
+}
+
+async function deleteConfig(key) {
+  if (!confirm(`'${key}' 설정을 삭제하시겠습니까?`)) return;
+  const { error } = await sb.from('app_config').delete().eq('key', key);
+  if (error) { toast('삭제 실패'); return; }
+  toast('삭제 완료'); loadConfig();
+}
+</script>
+</body>
+</html>
