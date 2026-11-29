@@ -143,8 +143,18 @@ $('btn-login').onclick = async () => {
 };
 $('login-pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-login').click(); });
 
+// 메일 링크가 실패하면 주소 끝(#error_description=...)에 이유가 붙어 돌아온다 — 조용히 로그인 화면만 보이면 무한 반복처럼 느껴져서 이유를 보여 준다.
+const hashErr = new URLSearchParams(location.hash.slice(1)).get('error_description');
+if (hashErr) {
+  $('login-error').textContent = '재설정 링크를 쓸 수 없습니다(이미 쓴 링크이거나 더 새 메일이 있음). 아래 "비밀번호를 잊으셨나요?"를 한 번만 누르고, 새로 온 메일 하나의 링크를 한 번만 눌러 주세요.';
+  history.replaceState(null, '', location.pathname);
+}
+
+let forgotBusy = false; // 한 번에 여러 통이 가면 앞 메일 링크가 무효가 된다
 $('btn-forgot').onclick = async e => {
   e.preventDefault();
+  if (forgotBusy) return;
+  forgotBusy = true; setTimeout(() => { forgotBusy = false; }, 60000);
   const err = $('login-error');
   const { error } = await sb.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: location.origin + location.pathname });
   err.style.color = error ? '' : 'var(--accent)';
