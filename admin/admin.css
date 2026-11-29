@@ -227,3 +227,7 @@
     .modal { padding: 20px; }
     #toast { left: 12px; right: 12px; bottom: 12px; }
   }
+
+.svc-card .cnt{margin-top:10px;font-size:12px;color:var(--muted)}
+.svc-card .cnt.hot{color:#d33;font-weight:700}
+.svc-card .cnt.off{opacity:.7}

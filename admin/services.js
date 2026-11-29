@@ -37,4 +37,14 @@ const SERVICES = [
     },
     login: ['password'], reply: true,
   },
+  {
+    id: 'routine-friends', name: '루틴 프랜즈', icon: '⏱️',
+    desc: '하루 활동 타이머 앱 — 문의·건의·버그 신고',
+    page: 'service.html?s=routine-friends',
+    supabase: {
+      url: 'https://jgwpamamwowujsjjoexk.supabase.co',
+      anonKey: 'sb_publishable_dUV88QwvDzUthsVBnaP0rg_cM5lmErf', // 공개용 publishable 키(앱에 넣어도 안전)
+    },
+    login: ['password'], reply: true,
+  },
 ];

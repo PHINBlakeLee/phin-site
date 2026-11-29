@@ -119,6 +119,8 @@ let rows = [], current = null;
 
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
+  // 비밀번호 서비스는 로그인 화면을 따로 두지 않고 선택 화면에서 한 번에 잇는다.
+  if (!session && !svc.login.includes('google')) { location.replace('./'); return; }
   $('login-screen').style.display = session ? 'none' : 'flex';
   $('app').style.display = session ? 'flex' : 'none';
   if (!session) return;

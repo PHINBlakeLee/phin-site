@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>루틴 프랜즈 문의·건의</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#fff;--fg:#1c1f26;--mut:#6b7280;--bd:#d7dbe3;--ac:#00a37a}
+  @media (prefers-color-scheme:dark){:root{--bg:#12151b;--fg:#e8eaf0;--mut:#9aa1ae;--bd:#2a2f3d;--ac:#00c896}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+  main{max-width:520px;margin:0 auto;padding:24px 16px}
+  h1{font-size:22px;margin:0 0 4px} p.s{color:var(--mut);margin:0 0 20px;font-size:14px}
+  label{display:block;margin:14px 0 4px;font-weight:600;font-size:14px}
+  input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit;font:inherit}
+  button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;font-weight:700}
+  button:disabled{opacity:.5} #msg{margin-top:14px;min-height:1.5em} .note{color:var(--mut);font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">루틴 프랜즈 문의·건의</h1>
+  <p class="s" id="sub">버그, 불편한 점, 바라는 기능을 알려 주세요. 읽고 개선에 반영합니다.</p>
+  <form id="f">
+    <label id="lt" for="type">종류</label>
+    <select id="type"><option value="bug">버그 신고</option><option value="feature">기능 제안</option><option value="other">기타 문의</option></select>
+    <label id="lti" for="title">제목 (60자까지)</label>
+    <input id="title" maxlength="60" required>
+    <label id="lc" for="content">내용 (1000자까지)</label>
+    <textarea id="content" rows="6" maxlength="1000" required></textarea>
+    <label id="ln" for="nick">닉네임 (선택)</label>
+    <input id="nick" maxlength="40">
+    <button id="go" type="submit">보내기</button>
+    <div id="msg" role="status"></div>
+  </form>
+  <p class="note" id="note">이 페이지에 쓴 내용만 개발자에게 전달됩니다. 이름·연락처·기기 정보는 받지 않습니다. 답변이 필요하면 내용에 연락 방법을 적어 주세요.</p>
+</main>
+<script>
+// 공개용(publishable) 키만 쓴다. 표는 직접 못 열고 submit_feedback 함수로만 넣을 수 있다.
+const URL_ = 'https://jgwpamamwowujsjjoexk.supabase.co', KEY = 'sb_publishable_dUV88QwvDzUthsVBnaP0rg_cM5lmErf';
+const $ = id => document.getElementById(id);
+const EN = !navigator.language.startsWith('ko');
+const T = EN ? {
+  h:'Routine Friends — Feedback', sub:'Tell us about bugs, annoyances or features you want.', lt:'Type', lti:'Title (max 60)', lc:'Details (max 1000)', ln:'Nickname (optional)', go:'Send',
+  note:'Only what you write here is sent to the developer. No name, contact or device info is collected. If you want a reply, include a way to reach you.',
+  opts:['Bug report','Feature request','Other'], ok:'Sent. Thank you!', bad:'Could not send. Please try again later.', fast:'Too many messages right now. Please try again in a minute.'
+} : null;
+if (T) {
+  document.documentElement.lang = 'en';
+  for (const k of ['h','sub','lt','lti','lc','ln','go','note']) $(k).textContent = T[k];
+  [...$('type').options].forEach((o,i) => o.textContent = T.opts[i]);
+}
+const S = T || { ok:'보냈어요. 고맙습니다!', bad:'보내지 못했어요. 잠시 뒤 다시 시도해 주세요.', fast:'잠시 많은 글이 몰렸어요. 1분 뒤 다시 보내 주세요.' };
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('go'), m = $('msg'); b.disabled = true; m.textContent = '';
+  try {
+    const r = await fetch(URL_ + '/rest/v1/rpc/submit_feedback', {
+      method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_type: $('type').value, p_title: $('title').value, p_content: $('content').value, p_nickname: $('nick').value || null }),
+    });
+    const j = await r.json();
+    if (j && j.ok === true) { m.textContent = S.ok; $('f').reset(); }
+    else m.textContent = j && j.reason === 'too_frequent' ? S.fast : S.bad;
+  } catch (_) { m.textContent = S.bad; }
+  b.disabled = false;
+};
+</script>
+</body>
+</html>

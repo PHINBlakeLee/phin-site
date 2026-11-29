@@ -41,6 +41,11 @@
     <h1>개발자 <b>Admin</b></h1>
     <p>관리할 서비스를 고르세요. 서비스마다 DB가 따로입니다.</p>
     <div class="svc-grid" id="grid"></div>
+    <div id="link-box" style="display:none;margin-top:18px;font-size:13px">
+      <p style="margin:0 0 8px">연결 안 된 서비스가 있어요. 비밀번호를 한 번만 입력하면 모두 이어지고, 이 브라우저에서는 다시 묻지 않아요.</p>
+      <input type="password" id="link-pw" placeholder="관리자 비밀번호" style="padding:8px;border-radius:6px;border:1px solid var(--border,#ccc)">
+      <button id="btn-link" class="btn" style="padding:8px 14px">연결</button>
+    </div>
     <p id="pick-note" style="margin-top:18px;font-size:12px"></p>
     <p style="margin-top:8px"><a href="#" id="btn-logout" style="color:var(--muted);font-size:12px">로그아웃</a></p>
   </div>
@@ -66,8 +71,41 @@ function renderGrid() {
     for (const [cls, text] of [['ic', s.icon], ['nm', s.name], ['ds', s.desc]]) {
       const d = document.createElement('div'); d.className = cls; d.textContent = text; a.appendChild(d);
     }
+    const b = document.createElement('div'); b.className = 'cnt'; b.id = 'cnt-' + s.id; b.textContent = '문의 확인 중…'; a.appendChild(b);
     grid.appendChild(a);
   }
+  fillCounts();
+}
+
+// 서비스마다 자기 DB 에서 (새 문의 / 전체) 건수를 따로 센다. DB 는 합치지 않는다.
+async function countOf(s) {
+  const c = supabase.createClient(s.supabase.url, s.supabase.anonKey);
+  const { data: { session } } = await c.auth.getSession();
+  if (!session) return null;
+  if (s.id === 'phin') { // PHIN 은 표를 직접 읽는다(status: received=접수중)
+    const [all, nw] = await Promise.all([
+      c.from('feedback').select('id', { count: 'exact', head: true }),
+      c.from('feedback').select('id', { count: 'exact', head: true }).eq('status', 'received')]);
+    if (all.error) throw all.error;
+    return { total: all.count, fresh: nw.count };
+  }
+  const { data, error } = await c.rpc('admin_list_feedback', { p_type: null, p_status: null });
+  if (error) throw error;
+  return { total: data.length, fresh: data.filter(f => f.status === 'new').length };
+}
+async function fillCounts() {
+  let needLogin = false;
+  await Promise.all(SERVICES.map(async s => {
+    const el = $('cnt-' + s.id); if (!el) return;
+    try {
+      const r = await countOf(s);
+      if (!r) { needLogin = true; el.textContent = '🔒 연결 필요'; el.className = 'cnt off'; return; }
+      el.textContent = r.fresh ? `🔔 새 문의 ${r.fresh}건 · 전체 ${r.total}건` : `새 문의 없음 · 전체 ${r.total}건`;
+      el.className = 'cnt' + (r.fresh ? ' hot' : '');
+    } catch (e) { el.textContent = '⚠ 불러오지 못함'; el.className = 'cnt off'; }
+  }));
+  // 로그인 한 번으로 못 이은 서비스가 있으면, 여기서 비밀번호를 한 번만 더 받아 한꺼번에 잇는다.
+  $('link-box').style.display = needLogin && SERVICES.some(s => s.id !== 'phin' && s.login.includes('password')) ? 'block' : 'none';
 }
 
 // PHIN 로그인에 쓴 같은 이메일·비밀번호로 다른 서비스에도 조용히 로그인해 본다.
@@ -125,6 +163,7 @@ $('btn-newpw').onclick = async () => {
   enter();
 };
 
+$('btn-link').onclick = async () => { await signInOthers(ADMIN_EMAIL, $('link-pw').value); $('link-pw').value = ''; fillCounts(); };
 $('btn-logout').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); location.reload(); };
 
 sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; show('reset-screen'); } });
