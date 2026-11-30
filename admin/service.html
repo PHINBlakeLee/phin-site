@@ -187,7 +187,13 @@ $('btn-save').onclick = async () => {
   if (!current) return;
   const args = { p_id: current.id, p_status: $('status-sel').value };
   if (svc.reply) args.p_reply = $('reply').value.trim() || null;
-  const { data, error } = await sb.rpc('admin_update_feedback', args);
+  let { data, error } = await sb.rpc('admin_update_feedback', args);
+  // v2 업그레이드 전 DB(옛 2인자 함수)는 p_reply 를 모른다 → 상태만이라도 저장하고 답변은 안내한다.
+  if (error && svc.reply && /function|schema cache/i.test(error.message)) {
+    delete args.p_reply;
+    ({ data, error } = await sb.rpc('admin_update_feedback', args));
+    if (!error && data && data.ok === true && $('reply').value.trim()) { toast('상태만 저장됨 — 이 서비스 DB 에 v2 업그레이드 SQL 을 적용하면 답변도 저장돼요', 6000); $('modal').classList.remove('open'); load(); return; }
+  }
   if (error || !data || data.ok !== true) { toast('저장 실패: ' + (error ? error.message : JSON.stringify(data)), 4000); return; }
   toast('저장 완료 ✓');
   $('modal').classList.remove('open');

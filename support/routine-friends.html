@@ -14,6 +14,10 @@
   label{display:block;margin:14px 0 4px;font-weight:600;font-size:14px}
   input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit;font:inherit}
   button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;font-weight:700}
+  .card{border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin:10px 0} .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .b{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);color:var(--mut)} .b.new{color:var(--mut)} .b.in_progress{color:#c27a00;border-color:#c27a00} .b.done{color:var(--ac);border-color:var(--ac)}
+  .reply{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(0,163,122,.1);font-size:14px;white-space:pre-wrap} .rh{display:block;margin-bottom:2px}.c{white-space:pre-wrap;color:var(--mut);font-size:14px;margin-top:4px}
+  h2{font-size:17px;margin:28px 0 4px} .ghost{margin-top:8px;width:auto;padding:6px 12px;background:transparent;color:var(--fg);border:1px solid var(--bd);font-weight:400}
   button:disabled{opacity:.5} #msg{margin-top:14px;min-height:1.5em} .note{color:var(--mut);font-size:12px;margin-top:18px}
 </style>
 </head>
@@ -33,6 +37,10 @@
     <button id="go" type="submit">보내기</button>
     <div id="msg" role="status"></div>
   </form>
+  <h2 id="mh">내 문의</h2>
+  <p class="s" id="msub">이 기기에서 보낸 문의의 처리 상태와 답변이 여기에 보여요.</p>
+  <div id="mine"></div>
+  <button class="ghost" id="refresh" type="button">새로고침</button>
   <p class="note" id="note">이 페이지에 쓴 내용만 개발자에게 전달됩니다. 이름·연락처·기기 정보는 받지 않습니다. 답변이 필요하면 내용에 연락 방법을 적어 주세요.</p>
 </main>
 <script>
@@ -43,14 +51,14 @@ const EN = !navigator.language.startsWith('ko');
 const T = EN ? {
   h:'Routine Friends — Feedback', sub:'Tell us about bugs, annoyances or features you want.', lt:'Type', lti:'Title (max 60)', lc:'Details (max 1000)', ln:'Nickname (optional)', go:'Send',
   note:'Only what you write here is sent to the developer. No name, contact or device info is collected. If you want a reply, include a way to reach you.',
-  opts:['Bug report','Feature request','Other'], ok:'Sent. Thank you!', bad:'Could not send. Please try again later.', fast:'Too many messages right now. Please try again in a minute.'
+  opts:['Bug report','Feature request','Other'], mh:'My feedback', msub:'Status and replies for feedback sent from this device.', refresh:'Refresh', none:'Nothing sent yet.', st:{new:'Received',in_progress:'In progress',done:'Done'}, ty:{bug:'Bug',feature:'Feature',other:'Other'}, reply:'Developer reply', wait:'No reply yet — we read every message.', fastin:'Replied in ',h:'h',m:'min', ok:'Sent. Thank you!', bad:'Could not send. Please try again later.', fast:'Too many messages right now. Please try again in a minute.'
 } : null;
 if (T) {
   document.documentElement.lang = 'en';
-  for (const k of ['h','sub','lt','lti','lc','ln','go','note']) $(k).textContent = T[k];
+  for (const k of ['h','sub','lt','lti','lc','ln','go','note','mh','msub','refresh']) $(k).textContent = T[k];
   [...$('type').options].forEach((o,i) => o.textContent = T.opts[i]);
 }
-const S = T || { ok:'보냈어요. 고맙습니다!', bad:'보내지 못했어요. 잠시 뒤 다시 시도해 주세요.', fast:'잠시 많은 글이 몰렸어요. 1분 뒤 다시 보내 주세요.' };
+const S = T || { st:{new:'접수',in_progress:'진행 중',done:'완료'}, ty:{bug:'버그',feature:'제안',other:'기타'}, reply:'개발자 답변', wait:'아직 답변 전이에요. 모든 글을 읽고 있어요.', none:'아직 보낸 문의가 없어요.', fastin:'', h:'시간', m:'분', ok:'보냈어요. 고맙습니다!', bad:'보내지 못했어요. 잠시 뒤 다시 시도해 주세요.', fast:'잠시 많은 글이 몰렸어요. 1분 뒤 다시 보내 주세요.' };
 $('f').onsubmit = async e => {
   e.preventDefault();
   const b = $('go'), m = $('msg'); b.disabled = true; m.textContent = '';
@@ -61,11 +69,41 @@ $('f').onsubmit = async e => {
       body: JSON.stringify({ p_type: $('type').value, p_title: $('title').value, p_content: $('content').value, p_nickname: $('nick').value || null }),
     });
     const j = await r.json();
-    if (j && j.ok === true) { m.textContent = S.ok; $('f').reset(); }
+    if (j && j.ok === true) { m.textContent = S.ok; $('f').reset(); if (j.token) saveToken(j.token); loadMine(); }
     else m.textContent = j && j.reason === 'too_frequent' ? S.fast : S.bad;
   } catch (_) { m.textContent = S.bad; }
   b.disabled = false;
 };
+
+// 내 문의: 보낼 때 받은 열쇠(token)를 이 기기에만 저장해 두고, 그 열쇠로 처리 상태·답변을 읽는다(이름·연락처 없음).
+const KEY_T = 'rf_feedback_tokens';
+const getTokens = () => { try { return JSON.parse(localStorage.getItem(KEY_T) || '[]'); } catch (_) { return []; } };
+const saveToken = t => { try { localStorage.setItem(KEY_T, JSON.stringify([t, ...getTokens()].slice(0, 50))); } catch (_) {} };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const dur = (a, b) => { const mins = Math.max(1, Math.round((new Date(b) - new Date(a)) / 60000)); return mins < 60 ? mins + S.m : Math.round(mins / 60) + S.h; };
+async function loadMine() {
+  const box = $('mine'); const tk = getTokens(); box.replaceChildren();
+  if (!tk.length) { box.append(el('p', 's', S.none)); return; }
+  try {
+    const r = await fetch(URL_ + '/rest/v1/rpc/my_feedback', { method: 'POST',
+      headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_tokens: tk }) });
+    const rows = await r.json();
+    if (!Array.isArray(rows)) throw 0;
+    if (!rows.length) { box.append(el('p', 's', S.none)); return; }
+    for (const f of rows) {
+      const c = el('div', 'card'), top = el('div', 'row');
+      top.append(el('span', 'b', S.ty[f.type] || f.type), el('span', 'b ' + f.status, S.st[f.status] || f.status), el('b', '', f.title));
+      c.append(top, el('div', 'c', f.content));
+      if (f.admin_reply) {
+        const rp = el('div', 'reply', f.admin_reply); rp.prepend(el('b', 'rh', S.reply + (f.replied_at ? ' · ' + (S.fastin || '') + dur(f.created_at, f.replied_at) : '')));
+        c.append(rp);
+      } else c.append(el('div', 'c', S.wait));
+      box.append(c);
+    }
+  } catch (_) { box.append(el('p', 's', S.bad)); }
+}
+$('refresh').onclick = loadMine;
+loadMine();
 </script>
 </body>
 </html>

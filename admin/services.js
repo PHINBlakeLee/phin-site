@@ -25,7 +25,7 @@ const SERVICES = [
       url: 'https://dnuvrdzkyftelzfvsvgq.supabase.co',
       anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRudXZyZHpreWZ0ZWx6ZnZzdmdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyNzg0MzIsImV4cCI6MjEwNTg1NDQzMn0.1VwvHPO_x0auY1clpzN9x1LkDiJfcPzoIz4jf30Uhzw',
     },
-    login: ['google'], reply: false, // blake@phin.health 가 이 프로젝트에 구글 계정으로 있다
+    login: ['google'], reply: true, // 답변은 v2 업그레이드 SQL(docs/261130_서비스별_문의_v2_업그레이드.sql) 적용 뒤부터 저장된다. 그 전에는 상태만 저장
   },
   {
     id: 'crowd-riot', name: 'CROWD RIOT', icon: '🎮',
