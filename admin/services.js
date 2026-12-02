@@ -47,4 +47,14 @@ const SERVICES = [
     },
     login: ['password'], reply: true,
   },
+  {
+    id: 'edge-inquiry', name: '성형 문의함 (중화권)', icon: '🏥',
+    desc: '대구 엣지성형외과 중화권 환자 문의 — 출처 추적·주간 집계 (환자 개인정보: 관리자만)',
+    page: 'inquiry.html',
+    supabase: {
+      url: 'https://lhgzligegbdocksqpnxr.supabase.co',
+      anonKey: 'sb_publishable_GglCKKpq8OnvTdD9QXMq_g_Xia4_MtH', // 공개용 publishable 키
+    },
+    login: ['password'], counts: 'inquiry', // counts: 선택 화면 건수를 admin_inq_counts 로 센다
+  },
 ];

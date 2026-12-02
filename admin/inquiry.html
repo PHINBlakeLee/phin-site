@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>성형 문의함</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="admin.css">
+<style>
+  .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .tab{padding:8px 14px;border-radius:8px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);cursor:pointer;font-size:13px}
+  .tab.on{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .qrow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .qbtn{flex:1;min-width:84px;padding:12px 6px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:14px;cursor:pointer}
+  .qbtn.on{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+  .note{color:var(--muted);font-size:12px;line-height:1.6}
+  .warn{color:var(--warn);font-size:12px}
+  @media (max-width:700px){.grid2{grid-template-columns:1fr}.main{padding:16px}}
+  .dl{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:13px}.dl dt{color:var(--muted)}.dl dd{margin:0;white-space:pre-wrap;word-break:break-word}
+  table.w td,table.w th{padding:8px 10px;font-size:13px}
+</style>
+</head>
+<body>
+
+<div id="login-screen" style="display:none">
+  <div class="login-box">
+    <h1>성형 문의함</h1>
+    <p>연결이 안 됐어요. 서비스 선택 화면에서 비밀번호를 한 번 넣어 연결해 주세요.</p>
+    <p style="margin:18px 0 0;text-align:center"><a href="./" style="color:var(--accent)">← 서비스 선택으로</a></p>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <div class="sidebar">
+    <div class="sidebar-logo"><span>성형 문의함</span><small>Edge Inquiry</small></div>
+    <a class="nav-item" href="./"><span class="nav-icon">🚪</span> 서비스 선택</a>
+    <div class="sidebar-footer"><button id="btn-logout">로그아웃</button></div>
+  </div>
+  <div class="main">
+    <div class="page-title">🏥 성형 문의함</div>
+    <div class="page-sub" id="who"></div>
+    <div class="tabs" id="tabs">
+      <div class="tab on" data-t="list">목록</div>
+      <div class="tab" data-t="quick">빠른 입력</div>
+      <div class="tab" data-t="weekly">주간 집계</div>
+      <div class="tab" data-t="settings">설정·기록</div>
+    </div>
+
+    <!-- 목록 -->
+    <div id="t-list">
+      <div class="filters">
+        <select id="f-status"><option value="">전체 상태</option></select>
+        <select id="f-source"><option value="">전체 출처</option></select>
+        <select id="f-country"><option value="">전체 국가</option></select>
+        <input type="date" id="f-from" title="접수일 시작"><input type="date" id="f-to" title="접수일 끝">
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 id="count">전체</h3></div>
+        <table><thead><tr><th>접수번호</th><th>접수</th><th>출처</th><th>코드</th><th>국가</th><th>관심 시술</th><th>상태</th><th>담당</th><th></th></tr></thead>
+        <tbody id="tbody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- 빠른 입력 -->
+    <div id="t-quick" style="display:none">
+      <div class="card" style="padding:16px">
+        <div class="note" style="margin-bottom:12px">DM·상담이 들어오면 30초 안에 적어 두세요. 병력·여권·사진 내용은 적지 않습니다.</div>
+        <div class="qrow" id="q-source"></div>
+        <div class="grid2">
+          <div class="form-row"><label>출처 코드 (?s= 꼬리표, 영문·숫자 24자)</label><input id="q-code" maxlength="24" autocapitalize="off" placeholder="예: xhs01"></div>
+          <div class="form-row"><label>연락 수단 / 연락 ID *</label>
+            <div class="flex-gap"><select id="q-cm" style="max-width:110px"><option>微信</option><option>LINE</option><option>电话</option><option>其他</option></select><input id="q-cid" maxlength="100" placeholder="위챗 ID 등"></div></div>
+        </div>
+        <div class="qrow" id="q-country"></div>
+        <div class="qrow" id="q-lang"></div>
+        <div class="grid2">
+          <div class="form-row"><label>관심 시술</label><input id="q-interest" maxlength="100"></div>
+          <div class="form-row"><label>희망 방문 시기</label><input id="q-visit" maxlength="60" placeholder="예: 3월 초"></div>
+        </div>
+        <div class="form-row"><label>요청 내용</label><textarea id="q-msg" rows="3" maxlength="1000"></textarea></div>
+        <div class="form-row"><label>담당자</label><input id="q-assignee" maxlength="40"></div>
+        <label class="note"><input type="checkbox" id="q-consent"> 고객의 국외 제공 동의를 받았음 (동의 문구 버전 <span id="q-cv">-</span> 로 저장)</label>
+        <div id="q-msgbox" class="note" style="margin:10px 0"></div>
+        <button class="btn btn-accent" id="q-save" style="width:100%;padding:14px;font-size:15px">저장</button>
+      </div>
+    </div>
+
+    <!-- 주간 집계 -->
+    <div id="t-weekly" style="display:none">
+      <div class="filters"><select id="w-weeks"><option value="4">최근 4주</option><option value="8">최근 8주</option><option value="12" selected>최근 12주</option><option value="26">최근 26주</option></select>
+        <button class="btn btn-ghost" id="w-copy">표 복사(보고용)</button></div>
+      <div class="card"><div class="card-header"><h3>주(월요일 시작) × 출처 코드</h3></div>
+        <table class="w"><thead><tr><th>주</th><th>출처</th><th>코드</th><th>문의</th><th>병원 연결</th><th>예약</th><th>방문</th><th>매출(원)</th></tr></thead><tbody id="w-body"></tbody></table></div>
+      <div class="note">접수일 기준으로 센 건수입니다. 병원 연결·예약·방문은 그 단계 일자가 찍힌 건이고, 매출은 방문한 건의 결제액 합입니다(owner 만 보임).</div>
+    </div>
+
+    <!-- 설정·기록 -->
+    <div id="t-settings" style="display:none">
+      <div class="card" style="padding:16px">
+        <h3 style="margin-bottom:10px">홈페이지 접수</h3>
+        <div class="note" style="margin-bottom:10px">꺼져 있으면 홈페이지에서 보내도 저장되지 않습니다. 켜기 전에 홈페이지의 개인정보 안내·동의 문구를 먼저 고치세요.</div>
+        <div class="form-row"><label><input type="checkbox" id="s-enabled"> 홈페이지 접수 켜기</label></div>
+        <div class="grid2">
+          <div class="form-row"><label>보관 기간(개월, '종료' 후)</label><input type="number" id="s-ret" min="1" max="120"></div>
+          <div class="form-row"><label>동의 문구 버전</label><input id="s-cv" maxlength="40"></div>
+        </div>
+        <div class="flex-gap"><button class="btn btn-accent" id="s-save">설정 저장</button><button class="btn btn-danger" id="s-purge">기간 지난 '종료' 문의 삭제</button></div>
+        <div id="s-msg" class="note" style="margin-top:10px"></div>
+      </div>
+      <div class="card" style="margin-top:16px"><div class="card-header"><h3>접근 기록 (최근 200건)</h3><button class="btn btn-sm btn-ghost" id="a-reload">새로고침</button></div>
+        <table class="w"><thead><tr><th>시각</th><th>사용자</th><th>동작</th><th>문의</th><th>비고</th></tr></thead><tbody id="a-body"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="m-title">문의 상세</h3>
+    <dl class="dl" id="m-dl"></dl>
+    <div class="form-row" style="margin-top:14px"><label>상태</label><select id="m-status"></select></div>
+    <div class="grid2">
+      <div class="form-row"><label>담당자</label><input id="m-assignee" maxlength="40"></div>
+      <div class="form-row"><label>연락 ID</label><input id="m-cid" maxlength="100"></div>
+      <div class="form-row"><label>병원 연결일</label><input type="date" id="m-linked"></div>
+      <div class="form-row"><label>예약일</label><input type="date" id="m-booked"></div>
+      <div class="form-row"><label>방문일</label><input type="date" id="m-visited"></div>
+      <div class="form-row" id="m-paid-row"><label>결제액(원)</label><input type="number" id="m-paid" min="0"></div>
+    </div>
+    <div class="form-row" id="m-comm-row"><label><input type="checkbox" id="m-comm"> 커미션 대상</label></div>
+    <div class="form-row"><label>메모</label><textarea id="m-memo" rows="3" maxlength="2000"></textarea></div>
+    <div class="form-row"><label>상태 변경 이력</label><div id="m-hist" class="note"></div></div>
+    <div class="modal-actions"><button class="btn btn-ghost" id="m-close">닫기</button><button class="btn btn-accent" id="m-save">저장</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="services.js"></script>
+<script>
+// 성형 문의함. DB 는 이 서비스 전용(edge-inquiry) Supabase. 글은 전부 textContent 로만 넣는다(XSS 방지).
+const svc = SERVICES.find(s => s.id === 'edge-inquiry');
+const sb = supabase.createClient(svc.supabase.url, svc.supabase.anonKey);
+const $ = id => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k === 'class' ? (e.className = v) : e.setAttribute(k, v); e.append(...kids); return e; };
+const STATUS = { new: ['신규', 'badge-red'], talking: ['상담중', 'badge-warn'], hospital_linked: ['병원 연결', 'badge-purple'], booked: ['예약 확정', 'badge-purple'], visited: ['방문 완료', 'badge-green'], closed: ['종료', 'badge-gray'] };
+const SOURCE = { homepage: '홈페이지', wechat: '위챗', xhs: '샤오홍슈', douyin: '도우인', other: '기타' };
+const COUNTRY = { CN: '중국', TW: '대만', HK: '홍콩' };
+const LANG = { 'zh-Hans': '简体', 'zh-Hant': '繁體' };
+const badge = (map, k) => { const [l, c] = map[k] || [k, 'badge-gray']; return h('span', { class: 'badge ' + c }, l); };
+const fmt = d => d ? new Date(d).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+const toast = (m, ms = 2400) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), ms); };
+let rows = [], current = null, role = null;
+
+function fillSelect(el, map, label) { for (const [k, v] of Object.entries(map)) el.append(h('option', { value: k }, Array.isArray(v) ? v[0] : v)); }
+fillSelect($('f-status'), STATUS); fillSelect($('f-source'), SOURCE); fillSelect($('f-country'), COUNTRY); fillSelect($('m-status'), STATUS);
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('login-screen').style.display = 'flex'; return; } // 서비스 선택 화면에서 연결한다
+  const { data, error } = await sb.rpc('admin_inq_settings');
+  if (error || !data || data.ok !== true) { $('login-screen').style.display = 'flex'; $('login-screen').querySelector('p').textContent = '이 계정은 이 문의함의 관리자로 등록되어 있지 않아요.'; return; }
+  role = data.role;
+  $('app').style.display = 'flex';
+  $('who').textContent = `${session.user.email} · 권한 ${role === 'owner' ? 'owner(전체)' : 'staff(결제액·커미션 숨김)'} · 이 문의함 전용 DB`;
+  $('m-paid-row').style.display = $('m-comm-row').style.display = role === 'owner' ? 'block' : 'none';
+  if (role !== 'owner') document.querySelector('[data-t="settings"]').style.display = 'none';
+  applySettings(data);
+  loadList();
+}
+$('btn-logout').onclick = async () => { await sb.auth.signOut(); location.href = './'; };
+
+// ---- 탭 ----
+$('tabs').onclick = e => {
+  const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === e.target));
+  for (const id of ['list', 'quick', 'weekly', 'settings']) $('t-' + id).style.display = id === t ? 'block' : 'none';
+  if (t === 'weekly') loadWeekly(); if (t === 'settings') loadAccess();
+};
+
+// ---- 목록 ----
+for (const id of ['f-status', 'f-source', 'f-country', 'f-from', 'f-to']) $(id).onchange = () => loadList();
+async function loadList() {
+  const { data, error } = await sb.rpc('admin_inq_list', { p_status: $('f-status').value || null, p_source: $('f-source').value || null, p_country: $('f-country').value || null, p_from: $('f-from').value || null, p_to: $('f-to').value || null });
+  const tb = $('tbody'); tb.replaceChildren();
+  if (error) { tb.append(h('tr', {}, h('td', { colspan: 9, class: 'empty' }, '못 불러왔어요: ' + error.message))); return; }
+  rows = data; $('count').textContent = `전체 ${rows.length}건`;
+  if (!rows.length) { tb.append(h('tr', {}, h('td', { colspan: 9, class: 'empty' }, '문의 없음'))); return; }
+  for (const f of rows) {
+    const b = h('button', { class: 'btn btn-sm btn-ghost' }, '상세'); b.onclick = () => openDetail(f);
+    tb.append(h('tr', {}, h('td', {}, f.receipt_no), h('td', { class: 'text-muted' }, fmt(f.created_at)), h('td', {}, SOURCE[f.source] || f.source), h('td', {}, f.source_code || '-'),
+      h('td', {}, (COUNTRY[f.country] || '-') + (f.lang ? ' ' + LANG[f.lang] : '')), h('td', { class: 'text-clamp' }, f.interest || '-'), h('td', {}, badge(STATUS, f.status)), h('td', {}, f.assignee || '-'), h('td', {}, b)));
+  }
+}
+
+async function openDetail(f) {
+  current = f; $('m-title').textContent = '문의 ' + f.receipt_no;
+  const dl = $('m-dl'); dl.replaceChildren();
+  const add = (k, v) => dl.append(h('dt', {}, k), h('dd', {}, v == null || v === '' ? '-' : String(v)));
+  add('접수', fmt(f.created_at)); add('출처', (SOURCE[f.source] || f.source) + (f.source_code ? ' · ' + f.source_code : '')); add('언어·국가', (LANG[f.lang] || '-') + ' · ' + (COUNTRY[f.country] || '-'));
+  add('관심 시술', f.interest); add('희망 시기', f.visit_period); add('연락', (f.contact_method || '') + ' ' + (f.contact_id || '')); add('요청 내용', f.message);
+  add('동의', f.consent ? `예 (문구 ${f.consent_version || '-'}, ${f.consent_via === 'web_form' ? '웹 폼' : '직접 확인'})` : '아니오/미확인');
+  $('m-status').value = f.status; $('m-assignee').value = f.assignee || ''; $('m-cid').value = f.contact_id || '';
+  $('m-linked').value = f.linked_on || ''; $('m-booked').value = f.booked_on || ''; $('m-visited').value = f.visited_on || '';
+  $('m-paid').value = f.paid_krw ?? ''; $('m-comm').checked = !!f.commission; $('m-memo').value = f.memo || '';
+  $('m-hist').textContent = '불러오는 중…'; $('modal').classList.add('open');
+  const { data, error } = await sb.rpc('admin_inq_history', { p_id: f.id });
+  $('m-hist').textContent = error ? '이력을 못 불러왔어요' : data.map(l => `${fmt(l.changed_at)}  ${l.from_status ? (STATUS[l.from_status]?.[0] || l.from_status) + ' → ' : ''}${STATUS[l.to_status]?.[0] || l.to_status}  (${l.changed_by || '-'})`).join('\n') || '-';
+}
+$('m-close').onclick = () => $('modal').classList.remove('open');
+$('m-save').onclick = async () => {
+  const p = { status: $('m-status').value, assignee: $('m-assignee').value, contact_id: $('m-cid').value, linked_on: $('m-linked').value, booked_on: $('m-booked').value, visited_on: $('m-visited').value, memo: $('m-memo').value };
+  if (role === 'owner') { p.paid_krw = $('m-paid').value; p.commission = $('m-comm').checked ? 'true' : 'false'; }
+  const { data, error } = await sb.rpc('admin_inq_update', { p_id: current.id, p });
+  if (error || !data || data.ok !== true) { toast('저장 실패: ' + (error ? error.message : data && data.reason), 4500); return; }
+  toast('저장 완료 ✓'); $('modal').classList.remove('open'); loadList();
+};
+
+// ---- 빠른 입력 ----
+const qs = { source: 'xhs', country: '', lang: '' };
+function pills(box, map, key, allowNone) {
+  const draw = () => { box.replaceChildren(); const items = allowNone ? [['', '미정']] .concat(Object.entries(map)) : Object.entries(map);
+    for (const [k, v] of items) { const b = h('button', { type: 'button', class: 'qbtn' + (qs[key] === k ? ' on' : '') }, Array.isArray(v) ? v[0] : v); b.onclick = () => { qs[key] = k; draw(); }; box.append(b); } };
+  draw();
+}
+pills($('q-source'), SOURCE, 'source'); pills($('q-country'), COUNTRY, 'country', true); pills($('q-lang'), LANG, 'lang', true);
+$('q-save').onclick = async () => {
+  const p = { source: qs.source, source_code: $('q-code').value.trim(), country: qs.country, lang: qs.lang, interest: $('q-interest').value, visit_period: $('q-visit').value, contact_method: $('q-cm').value, contact_id: $('q-cid').value, message: $('q-msg').value, assignee: $('q-assignee').value, consent: $('q-consent').checked ? 'true' : 'false' };
+  const { data, error } = await sb.rpc('admin_inq_create', { p });
+  const box = $('q-msgbox');
+  if (error || !data || data.ok !== true) { const r = data && data.reason; box.textContent = '저장 실패: ' + ({ bad_source_code: '출처 코드는 영문·숫자 24자까지예요', empty: '연락 ID나 요청 내용 중 하나는 적어 주세요', too_long: '글자 수를 줄여 주세요' }[r] || r || error.message); return; }
+  box.textContent = `저장됨 ✓ 접수번호 ${data.receipt_no}`; toast('저장 완료 ✓');
+  for (const id of ['q-code', 'q-cid', 'q-interest', 'q-visit', 'q-msg']) $(id).value = ''; // 출처·담당자는 연속 입력을 위해 유지
+  $('q-consent').checked = false;
+};
+
+// ---- 주간 집계 ----
+$('w-weeks').onchange = () => loadWeekly();
+let weekly = [];
+async function loadWeekly() {
+  const { data, error } = await sb.rpc('admin_inq_weekly', { p_weeks: +$('w-weeks').value });
+  const tb = $('w-body'); tb.replaceChildren();
+  if (error) { tb.append(h('tr', {}, h('td', { colspan: 8, class: 'empty' }, '못 불러왔어요: ' + error.message))); return; }
+  weekly = data;
+  if (!data.length) { tb.append(h('tr', {}, h('td', { colspan: 8, class: 'empty' }, '집계할 문의가 없어요'))); return; }
+  for (const r of data) tb.append(h('tr', {}, ...[r.week_start, SOURCE[r.source] || r.source, r.source_code, r.inquiries, r.linked, r.booked, r.visited, r.revenue_krw == null ? '-' : Number(r.revenue_krw).toLocaleString()].map(v => h('td', {}, String(v)))));
+}
+$('w-copy').onclick = async () => {
+  const head = ['주', '출처', '코드', '문의', '병원 연결', '예약', '방문', '매출(원)'].join('\t');
+  const body = weekly.map(r => [r.week_start, SOURCE[r.source] || r.source, r.source_code, r.inquiries, r.linked, r.booked, r.visited, r.revenue_krw ?? ''].join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(head + '\n' + body); toast('복사했어요 — 엑셀에 붙여 넣으세요'); } catch (_) { toast('복사하지 못했어요'); }
+};
+
+// ---- 설정·기록 ----
+function applySettings(s) { $('s-enabled').checked = s.intake_enabled; $('s-ret').value = s.retention_months; $('s-cv').value = s.consent_version; $('q-cv').textContent = s.consent_version; }
+$('s-save').onclick = async () => {
+  const { data, error } = await sb.rpc('admin_inq_settings', { p: { intake_enabled: $('s-enabled').checked ? 'true' : 'false', retention_months: $('s-ret').value, consent_version: $('s-cv').value } });
+  if (error || !data || data.ok !== true) { $('s-msg').textContent = '저장 실패: ' + (error ? error.message : data.reason); return; }
+  applySettings(data); $('s-msg').textContent = data.intake_enabled ? '저장됨 — 홈페이지 접수가 켜져 있어요.' : '저장됨 — 홈페이지 접수는 꺼져 있어요.';
+};
+$('s-purge').onclick = async () => {
+  if (!confirm("보관 기간이 지난 '종료' 문의를 영구 삭제합니다. 되돌릴 수 없어요. 계속할까요?")) return;
+  const { data, error } = await sb.rpc('admin_inq_purge');
+  $('s-msg').textContent = error || !data.ok ? '삭제 실패: ' + (error ? error.message : data.reason) : `${data.deleted}건 삭제했어요.`; loadAccess(); loadList();
+};
+$('a-reload').onclick = () => loadAccess();
+async function loadAccess() {
+  const { data, error } = await sb.rpc('admin_inq_access_log', { p_limit: 200 });
+  const tb = $('a-body'); tb.replaceChildren();
+  if (error) { tb.append(h('tr', {}, h('td', { colspan: 5, class: 'empty' }, 'owner 만 볼 수 있어요'))); return; }
+  for (const r of data) tb.append(h('tr', {}, ...[fmt(r.at), r.email || '-', r.action, r.inquiry_id ?? '-', r.detail || ''].map(v => h('td', {}, String(v)))));
+}
+boot();
+</script>
+</body>
+</html>

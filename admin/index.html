@@ -89,6 +89,11 @@ async function countOf(s) {
     if (all.error) throw all.error;
     return { total: all.count, fresh: nw.count };
   }
+  if (s.counts === 'inquiry') { // 성형 문의함: 접근 기록을 남기지 않는 건수 함수
+    const { data, error } = await c.rpc('admin_inq_counts');
+    if (error) throw error;
+    return { total: data.total, fresh: data.fresh };
+  }
   const { data, error } = await c.rpc('admin_list_feedback', { p_type: null, p_status: null });
   if (error) throw error;
   return { total: data.length, fresh: data.filter(f => f.status === 'new').length };
